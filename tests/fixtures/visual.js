@@ -142,10 +142,14 @@ const resetApiBudget = async () => {
     .map(key => apiLimiter.resetKey(key)));
 };
 
-const api = async (method, p, token, body) => {
+/**
+ * @param {object} [headers] — extra request headers; `X-Forwarded-For` signs in
+ *   from another client address (the app trusts one proxy hop).
+ */
+const api = async (method, p, token, body, headers = {}) => {
   await resetApiBudget();
   const r = await fetch(`http://localhost:5000${p}`, {
-    method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   });
   return { status: r.status, body: await r.json().catch(() => ({})) };
@@ -175,9 +179,12 @@ const api = async (method, p, token, body) => {
     pipe: true, timeout: 90000,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--window-size=1440,1000'],
   });
-  if (sharedActs) await require('./product-home.visual').checkProductHome({
-    browser, baseUrl: 'http://localhost:5173/', dist: DIST, shots: SHOTS, record: rec,
-  });
+  if (sharedActs) {
+    const homeAct = { browser, baseUrl: 'http://localhost:5173/', dist: DIST, shots: SHOTS, record: rec, api, admin };
+    await require('./product-home.visual').checkProductHome(homeAct);
+    await require('./showcase-admin.visual').checkShowcaseAdmin(homeAct);
+    await require('./value.visual').checkValueDelivered({ ...homeAct, accounts: acc, manager: mgr });
+  }
 
   // A browser that exits mid-run leaves every pending navigation waiting
   // forever: twenty minutes of silence that reads as a slow check rather than
@@ -884,6 +891,24 @@ const api = async (method, p, token, body) => {
       rec(`${portal.name} (${theme}) — entries without a feature key remain visible`,
           stray.length === 0,
           stray.map((l) => l[0]).join(', ') || `${portal.free.length} unrestricted entries`);
+
+      // "Your space" card — built from the drawer's own entries, so it must
+      // follow the same offer: a hidden module is absent here too.
+      const card = await target.$$eval('[data-testid="your-space-card"] a[href]',
+        (anchors) => anchors.map((anchor) => new URL(anchor.href).pathname));
+      const offCard = entries.filter((e) => card.includes(e.url) !== (states[e.key] !== FEATURE_STATES.HIDDEN));
+      rec(`${portal.name} (${theme}) — "Your space" card follows the campus offer`,
+          card.length > 0 && offCard.length === 0,
+          offCard.map((e) => `${e.key}=${states[e.key]} ${card.includes(e.url) ? 'on the card' : 'missing'}`).join(' | ')
+            || `${card.length} entries`);
+      if (theme === 'light') {
+        await target.click('[data-testid="your-space-toggle"]');
+        await target.reload({ waitUntil: 'networkidle2' });
+        await target.waitForSelector('[data-testid="your-space-card"]');
+        const folded = await target.$('[data-testid="your-space-card"] a[href]') === null;
+        await target.click('[data-testid="your-space-toggle"]');
+        rec(`${portal.name} — "Your space" card folds away and stays folded`, folded);
+      }
 
       // Direction 2 — the ROUTES. An entry removed from the drawer whose URL still
       // renders its page is the leak the static check cannot see; an entry drawn
