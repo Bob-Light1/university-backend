@@ -32,6 +32,7 @@ const StudentAttendance = require('./models/student.attend.model');
 
 const SAFE = '-password -__v';
 const { notDeletedFilter } = require('../../shared/utils/soft-delete');
+const { countInWindows } = require('../../shared/utils/value-window');
 const toOid = (id) => new mongoose.Types.ObjectId(String(id));
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -713,7 +714,15 @@ const attendanceCampusOverview = async (filter, summaryFilter, { skip, limit }) 
   return { records, total, presentCount };
 };
 
+/**
+ * Student attendance records taken on a campus in each report window
+ * (`attendanceDate`). Attendance carries no deletion marker (§5.1).
+ */
+const countAttendanceInWindows = (campusId, windows) =>
+  countInWindows(StudentAttendance, { schoolCampus: campusId }, 'attendanceDate', windows);
+
 module.exports = {
+  countAttendanceInWindows,
   /** Validate an import preview with the actual Student schema and no writes. */
   validatePendingStudent: (data) => new Student(data).validate(),
   /** Count capacity-consuming students in the current transactional snapshot. */

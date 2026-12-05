@@ -29,6 +29,8 @@
 
 const mongoose = require('mongoose');
 const teacherRepo = require('./teacher.repository');
+const { VALUE_METRIC } = require('../../shared/constants/value-metrics.constants');
+const { metric } = require('../../shared/utils/value-window');
 
 /**
  * Check if a teacher belongs to a specific campus
@@ -281,7 +283,17 @@ const upsertTeacherScheduleByReference = (reference, fields) =>
 const updateTeacherScheduleByReference = (reference, fields) =>
   teacherRepo.updateTeacherScheduleByReference(reference, fields);
 
+/**
+ * "Value delivered" metrics owned by this module (teacher attendance records).
+ * @param {{ campusId: string, windows: object }} params — windows from shared/utils/value-window
+ * @returns {Promise<Array<{ key: string, module: string, value: number, previous: number }>>}
+ */
+async function measureValue({ campusId, windows }) {
+  return [metric(VALUE_METRIC.TEACHER_ATTENDANCE, 'teacher', await teacherRepo.countAttendanceInWindows(campusId, windows))];
+}
+
 module.exports = {
+  measureValue,
   validateTeacherBelongsToCampus,
   countTeachersOnCampus,
   countActiveTeachers,

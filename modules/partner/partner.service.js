@@ -13,6 +13,8 @@
 
 const mongoose = require('mongoose');
 const partnerRepo = require('./partner.repository');
+const { VALUE_METRIC } = require('../../shared/constants/value-metrics.constants');
+const { metric } = require('../../shared/utils/value-window');
 
 // ── Partner ───────────────────────────────────────────────────────────────────
 
@@ -329,7 +331,24 @@ const getLeadFunnelAggregates = async ({ campusId }) => {
   };
 };
 
+/**
+ * "Value delivered" metrics owned by this module (applications received, enrollments completed).
+ * @param {{ campusId: string, windows: object }} params — windows from shared/utils/value-window
+ * @returns {Promise<Array<{ key: string, module: string, value: number, previous: number }>>}
+ */
+async function measureValue({ campusId, windows }) {
+  const [applications, enrollments] = await Promise.all([
+    partnerRepo.countLeadsInWindows(campusId, windows),
+    partnerRepo.countEnrollmentsInWindows(campusId, windows),
+  ]);
+  return [
+    metric(VALUE_METRIC.APPLICATIONS_RECEIVED, 'partner', applications),
+    metric(VALUE_METRIC.ENROLLMENTS, 'partner', enrollments),
+  ];
+}
+
 module.exports = {
+  measureValue,
   admission: require('./admission.service'),
   admissionAccess: require('./admission.access.service'),
   /** Retained applicant bytes charged to the shared campus storage budget. */

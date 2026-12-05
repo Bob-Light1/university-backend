@@ -93,6 +93,10 @@ const updateDefaults = (id, update) =>
 const getCampusName = (campusId) =>
   Campus.findById(campusId).select('campus_name').lean();
 
+/** Name and creation date: what the value report needs to label and compare its windows. */
+const getCampusValueContext = (campusId) =>
+  Campus.findById(campusId).select('campus_name createdAt').lean();
+
 const getCampusForPdf = (campusId) =>
   Campus.findById(campusId).select('campus_name campus_image location').lean();
 
@@ -265,6 +269,7 @@ const listActivePublicCampuses = (select) =>
     .select(select).sort({ campus_name: 1 }).lean();
 
 module.exports = {
+  getCampusValueContext,
   lockAdmissionCampus, getAdmissionConfig, setAdmissionConfig,
   listActiveCampusesForShowcase, countActiveCampuses,
   // controller

@@ -44,6 +44,8 @@
 
 const mongoose = require('mongoose');
 const studentRepo = require('./student.repository');
+const { VALUE_METRIC } = require('../../shared/constants/value-metrics.constants');
+const { metric } = require('../../shared/utils/value-window');
 
 const entityConfig = require('./student.config');
 const {
@@ -467,7 +469,17 @@ const listAttendanceForMentor = ({ campusId, classId, classIds, studentId, statu
 const getStudentAttendanceStats = (studentId, academicYear, semester, scope) =>
   studentRepo.getStudentAttendanceStats(studentId, academicYear, semester, scope);
 
+/**
+ * "Value delivered" metrics owned by this module (student attendance records).
+ * @param {{ campusId: string, windows: object }} params — windows from shared/utils/value-window
+ * @returns {Promise<Array<{ key: string, module: string, value: number, previous: number }>>}
+ */
+async function measureValue({ campusId, windows }) {
+  return [metric(VALUE_METRIC.STUDENT_ATTENDANCE, 'student', await studentRepo.countAttendanceInWindows(campusId, windows))];
+}
+
 module.exports = {
+  measureValue,
   /** Shared transactional admission/import creation below the HTTP layer. */
   createPendingStudent: (...args) => require('./student.creation.service').createPendingStudent(...args),
   // Student

@@ -411,6 +411,11 @@ ResultSchema.index(
   { schoolCampus: 1, examDate: -1 },
   { name: 'idx_exam_date' }
 );
+/** "Value delivered" report — owned and created by scripts/prepare-institution-showcase.js */
+ResultSchema.index(
+  { schoolCampus: 1, publishedAt: 1 },
+  { name: 'idx_campus_published' }
+);
 
 // ─── VIRTUALS ─────────────────────────────────────────────────────────────────
 

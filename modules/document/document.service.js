@@ -20,7 +20,10 @@ const { runRetentionJob }       = require('./document.retention.cron');
 const { shutdownPool }          = require('./services/document.pdf.service');
 const { generateQrCodeDataUrl } = require('./services/document.qr.service');
 const repo                      = require('./document.repository');
+const { VALUE_METRIC } = require('../../shared/constants/value-metrics.constants');
+const { metric } = require('../../shared/utils/value-window');
 const { DOCUMENT_TYPE, DOCUMENT_STATUS } = require('./models/document.model');
+const { AUDIT_ACTION } = require('./models/document.audit.model');
 const mongoose = require('mongoose');
 const { notDeletedFilter } = require('../../shared/utils/soft-delete');
 
@@ -234,7 +237,26 @@ const authorizeAiCitations = async ({ userId, role, campusId }, sourceIds) => {
   return allowed;
 };
 
+/** GED audit actions behind each document metric. */
+const DOCUMENT_VALUE_ACTIONS = Object.freeze({
+  [VALUE_METRIC.DOCUMENTS_CREATED]: Object.freeze([AUDIT_ACTION.CREATE, AUDIT_ACTION.TEMPLATE_GENERATE, AUDIT_ACTION.DUPLICATE]),
+  [VALUE_METRIC.DOCUMENTS_SHARED]: Object.freeze([AUDIT_ACTION.SHARE]),
+  [VALUE_METRIC.DOCUMENTS_DOWNLOADED]: Object.freeze([AUDIT_ACTION.DOWNLOAD, AUDIT_ACTION.PRINT]),
+});
+
+/**
+ * "Value delivered" metrics owned by this module (documents created, shared, downloaded or printed).
+ * @param {{ campusId: string, windows: object }} params — windows from shared/utils/value-window
+ * @returns {Promise<Array<{ key: string, module: string, value: number, previous: number }>>}
+ */
+async function measureValue({ campusId, windows }) {
+  const entries = Object.entries(DOCUMENT_VALUE_ACTIONS);
+  const counts = await Promise.all(entries.map(([, actions]) => repo.countAuditActionsInWindows(campusId, actions, windows)));
+  return entries.map(([key], index) => metric(key, 'document', counts[index]));
+}
+
 module.exports = {
+  measureValue,
   ...require('./services/admission-storage.service'),
   /** Transaction-aware GED bytes for a combined campus storage decision. */
   getImportedStorageBytes: async (campusId, options) => {

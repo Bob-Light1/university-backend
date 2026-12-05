@@ -215,11 +215,12 @@ const FEATURE_REGISTRY = Object.freeze({
   },
   campus: {
     // Root of the multi-tenant model: every scoped collection points at it.
-    // Owns no hard edge of its own — its many facade calls are dashboard tiles
-    // and the public showcase's portal links (public-portal).
+    // Owns no hard edge of its own — its many facade calls are dashboard tiles,
+    // the public showcase's portal links (public-portal) and the "value
+    // delivered" report, which reads each source module's measureValue().
     label: 'Campuses', core: true, minState: null, records: [],
     dependsOn: [],
-    usesWhenAvailable: ['class', 'department', 'finance', 'mentor', 'public-portal', 'settings', 'staff', 'student', 'subject', 'teacher'],
+    usesWhenAvailable: ['announcement', 'class', 'department', 'document', 'exam', 'finance', 'gaet', 'mentor', 'notification', 'partner', 'public-portal', 'result', 'settings', 'staff', 'student', 'subject', 'teacher'],
     routers: ['/api/campus'], minPlan: FEATURE_PLANS.FREE, crons: [],
   },
   admin: {

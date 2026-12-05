@@ -29,6 +29,7 @@
 const Teacher           = require('./models/teacher.model');
 const TeacherSchedule   = require('./models/teacher.schedule.model');
 const TeacherAttendance = require('./models/teacher.attend.model');
+const { countInWindows } = require('../../shared/utils/value-window');
 
 const SAFE_STAFF = '-password -__v -contractSnapshot';
 
@@ -515,7 +516,15 @@ const findRecordedScheduleIds = ({ teacher, scheduleIds, dayStart, dayEnd }) =>
     attendanceDate: { $gte: dayStart, $lte: dayEnd },
   }).select('schedule').lean();
 
+/**
+ * Teacher attendance records taken on a campus in each report window
+ * (`attendanceDate`). Attendance carries no deletion marker (§5.1).
+ */
+const countAttendanceInWindows = (campusId, windows) =>
+  countInWindows(TeacherAttendance, { schoolCampus: campusId }, 'attendanceDate', windows);
+
 module.exports = {
+  countAttendanceInWindows,
   // Teacher — refs & lectures
   getTeacherCampusRef,
   countTeachersByIdsOnCampus,

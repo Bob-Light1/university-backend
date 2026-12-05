@@ -33,6 +33,7 @@ const { Result }          = require('./models/result.model');
 const { FinalTranscript } = require('./models/final-transcript.model');
 const { GradingScale }    = require('./models/grading-scale.model');
 const { notDeletedFilter } = require('../../shared/utils/soft-delete');
+const { countInWindows } = require('../../shared/utils/value-window');
 
 /**
  * Not-deleted fragment for Result — derived from the model, exported so the aggregation
@@ -517,7 +518,16 @@ const findGradingScaleForWrite = (id) => GradingScale.findById(id);
 /** Persists a grading scale doc (triggers the pre-save bands validation). */
 const saveGradingScaleDoc = (doc) => doc.save();
 
+/**
+ * Results published on a campus in each report window (`publishedAt`), whatever
+ * their workflow status since — an ARCHIVED result was still published.
+ * The deletion fragment is derived and appended here, by the model's owner.
+ */
+const countPublishedInWindows = (campusId, windows) =>
+  countInWindows(Result, { schoolCampus: campusId, ...notDeletedFilter(Result) }, 'publishedAt', windows);
+
 module.exports = {
+  countPublishedInWindows,
   // Result — transaction
   startSession,
   // Result — creation

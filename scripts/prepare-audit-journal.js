@@ -6,29 +6,8 @@
  * No source eligibility rewrite, ledger replay, index removal or event mutation.
  */
 const mongoose = require('mongoose');
-const { isDeepStrictEqual } = require('node:util');
 const AuditEvent = require('../modules/audit/models/audit-event.model');
-
-/** Read installed indexes without creating a namespace during inspection. */
-async function listIndexes(collection) {
-  try { return await collection.listIndexes().toArray(); }
-  catch (error) { if (error.code === 26) return []; throw error; }
-}
-
-/** Reject unexpected expiry and conflicting definitions before any index mutation. */
-function planIndexes(installed) {
-  if (installed.some(index => index.expireAfterSeconds !== undefined)) throw new Error('Unexpected journal TTL; review before preparation.');
-  const missing = [];
-  for (const [key, options] of AuditEvent.schema.indexes()) {
-    const matches = installed.filter(index => index.name === options.name || isDeepStrictEqual(Object.entries(index.key), Object.entries(key)));
-    if (matches.some(index => !isDeepStrictEqual(Object.entries(index.key), Object.entries(key)) ||
-      Boolean(index.unique) !== Boolean(options.unique) || index.sparse || index.partialFilterExpression || index.collation || index.hidden)) {
-      throw new Error('Conflicting journal index; review before preparation.');
-    }
-    if (!matches.length) missing.push({ key, ...options });
-  }
-  return missing;
-}
+const { prepareIndexes } = require('./lib/index-plan');
 
 /**
  * Prepare only the new journal collection/indexes; dry-run is read-only and repeatable.
@@ -36,13 +15,9 @@ function planIndexes(installed) {
  * @returns {Promise<object>} Counts and index names only; no event or source data.
  */
 async function prepareAuditJournal({ apply = false, collection = AuditEvent.collection } = {}) {
-  const planned = planIndexes(await listIndexes(collection));
-  if (apply && planned.length) {
-    await collection.createIndexes(planned.map(({ background: _background, ...index }) => index));
-    if (planIndexes(await listIndexes(collection)).length) throw new Error('Journal indexes remain incomplete.');
-  }
+  const planned = await prepareIndexes({ collection, declared: AuditEvent.schema.indexes(), label: 'journal', apply });
   return {
-    apply, collection: collection.collectionName, planned: planned.map(index => index.name),
+    apply, collection: collection.collectionName, planned,
     sourceEligibilityPrepared: false, historicalCoverageCertified: false,
   };
 }

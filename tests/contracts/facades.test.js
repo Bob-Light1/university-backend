@@ -71,6 +71,14 @@ describe('API inter-modules — fonctions de service attendues', () => {
     });
   });
 
+  // The "value delivered" report reads every source through its facade. Derived
+  // from the orchestrator's own list, so a source added there without its
+  // measureValue() fails here rather than as an "unavailable" row in production.
+  const { VALUE_SOURCES } = require('../../modules/campus/campus.value.service');
+  test.each(Object.keys(VALUE_SOURCES))('modules/%s.service exposes measureValue() for the value report', (name) => {
+    expect(typeof require(`../../modules/${name}`).service.measureValue).toBe('function');
+  });
+
   test('notification and settings expose their WhatsApp orchestration through facades', () => {
     const { whatsapp } = require('../../modules/notification').service;
     expect(typeof whatsapp.getConsent).toBe('function');

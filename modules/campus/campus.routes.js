@@ -31,6 +31,7 @@ const { authenticate, authorize, optionalAuth } = require('../../shared/middlewa
 const { validateCampusUpdate } = require('./validations/campus-update.schema');
 const { loginLimiter, strictLimiter, apiLimiter, showcaseLimiter } = require('../../shared/middleware/rate-limiter');
 const { getPublicShowcase } = require('./controllers/campus.showcase.controller');
+const { getCampusValueReport } = require('./controllers/campus.value.controller');
 
 
 const router = express.Router();
@@ -214,6 +215,18 @@ router.get(
   "/:campusId/dashboard", 
   authorize(['ADMIN', 'DIRECTOR', 'CAMPUS_MANAGER']), 
   getCampusDashboardStats
+);
+
+/**
+ * @route   GET /api/campus/:campusId/value
+ * @desc    "Value delivered": records the platform produced for the campus over a
+ *          rolling period (?period=30d|90d|365d), against the period before
+ * @access  ADMIN, DIRECTOR, CAMPUS_MANAGER (own campus)
+ */
+router.get(
+  "/:campusId/value",
+  authorize(['ADMIN', 'DIRECTOR', 'CAMPUS_MANAGER']),
+  getCampusValueReport
 );
 
 // ========================================

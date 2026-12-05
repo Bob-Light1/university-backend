@@ -12,6 +12,8 @@
 
 const { runAntiCheatJob } = require('./exam-anticheat.cron');
 const repo                = require('./exam.repository');
+const { VALUE_METRIC } = require('../../shared/constants/value-metrics.constants');
+const { metric } = require('../../shared/utils/value-window');
 
 /**
  * Liste paginée des sessions d'examen d'un campus (lecture seule).
@@ -61,7 +63,24 @@ const getUpcomingExamsForStudent = async (studentId, { limit = 5 } = {}) => {
  */
 const countPendingGrading = (graderId) => repo.countPendingGradingForGrader(graderId);
 
+/**
+ * "Value delivered" metrics owned by this module (sessions held, copies submitted).
+ * @param {{ campusId: string, windows: object }} params — windows from shared/utils/value-window
+ * @returns {Promise<Array<{ key: string, module: string, value: number, previous: number }>>}
+ */
+async function measureValue({ campusId, windows }) {
+  const [held, submissions] = await Promise.all([
+    repo.countHeldSessionsInWindows(campusId, windows),
+    repo.countSubmissionsInWindows(campusId, windows),
+  ]);
+  return [
+    metric(VALUE_METRIC.EXAMS_HELD, 'exam', held),
+    metric(VALUE_METRIC.EXAM_SUBMISSIONS, 'exam', submissions),
+  ];
+}
+
 module.exports = {
+  measureValue,
   runAntiCheatJob,
   listCampusExaminations,
   getUpcomingExamsForStudent,

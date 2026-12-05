@@ -12,6 +12,10 @@
  */
 
 const Notification    = require('./models/notification.model');
+const { countInWindows } = require('../../shared/utils/value-window');
+
+/** Statuses of an in-app row that reached its recipient's inbox. */
+const DELIVERED_STATUSES = Object.freeze(['sent', 'read']);
 const { escapeRegex } = require('../../shared/utils/validation-helpers');
 const { DELIVERY, DELIVERY_RANK } = require('../../shared/constants/whatsapp.constants');
 
@@ -181,7 +185,25 @@ const paginateLog = async ({ campusFilter = {}, channel, status, recipientId, se
   return { data, total };
 };
 
+/**
+ * In-app deliveries to a campus over the report windows: rows that reached the
+ * inbox (`sent`) or were opened there (`read`). In-app is counted because every
+ * emitter addressing students or families includes it — one row per logical
+ * message, where counting every channel would count one message up to three times.
+ *
+ * @param {{ campusId: string, recipientModels: string[], templates?: string[], windows: object }} params
+ * @returns {Promise<{ value: number, previous: number }>}
+ */
+const countInboxDeliveries = ({ campusId, recipientModels, templates, windows }) => countInWindows(Notification, {
+  schoolCampus: campusId,
+  channel: 'inapp',
+  status: { $in: DELIVERED_STATUSES },
+  recipientModel: { $in: recipientModels },
+  ...(templates && { template: { $in: templates } }),
+}, 'createdAt', windows);
+
 module.exports = {
+  countInboxDeliveries,
   createMany,
   markSent,
   markSkipped,

@@ -17,6 +17,7 @@ const { notDeletedFilter, deletedOnlyFilter } = require('../../shared/utils/soft
  */
 const NOT_DELETED = notDeletedFilter(Announcement);
 const { STATUS, OPERATION } = require('./announcement.constants');
+const { countInWindows } = require('../../shared/utils/value-window');
 
 /**
  * Deleted-only fragment — the exact complement of {@link NOT_DELETED}, derived from the same
@@ -236,7 +237,20 @@ const listDue = (operation, now, { afterId, limit }) => Announcement.find({
 const loadDue = (id, operation, now, session) =>
   Announcement.findOne({ _id: id, ...dueFilter(operation, now) }).session(session);
 
+/** Announcements published on a campus in each report window, deleted ones excluded (derived). */
+const countPublishedInWindows = (campusId, windows) =>
+  countInWindows(Announcement, { schoolCampus: campusId, ...notDeletedFilter(Announcement) }, 'publishedAt', windows);
+
+/**
+ * Announcement reads recorded on a campus in each report window. A lower bound:
+ * a read is recorded only when the reader opens the announcement in the app.
+ */
+const countReadsInWindows = (campusId, windows) =>
+  countInWindows(UserNotification, { schoolCampus: campusId }, 'readAt', windows);
+
 module.exports = {
+  countPublishedInWindows,
+  countReadsInWindows,
   create,
   paginateForAdmin,
   findForAdmin,
