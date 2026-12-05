@@ -33,7 +33,7 @@ const {
   sendCreated,
   sendNotFound,
 } = require('../../../shared/utils/response-helpers');
-const { isValidObjectId, validatePasswordStrength } = require('../../../shared/utils/validation-helpers');
+const { isValidObjectId, isGlobalRole, validatePasswordStrength } = require('../../../shared/utils/validation-helpers');
 const { buildReferralUrl } = require('../../../shared/utils/referral');
 const { getLoginPrefs } = require('../../settings').service;
 
@@ -61,7 +61,6 @@ const buildPartnerResponse = (partner) => {
   return obj;
 };
 
-const isGlobalRole = (role) => role === 'ADMIN' || role === 'DIRECTOR';
 
 /**
  * Normalizes a convention sub-document coming from the client: drops empty-string

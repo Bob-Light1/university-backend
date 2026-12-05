@@ -18,7 +18,7 @@
  */
 
 const mongoose = require('mongoose');
-const { isValidObjectId, escapeRegex } = require('../../../shared/utils/validation-helpers');
+const { isValidObjectId, isGlobalRole, escapeRegex } = require('../../../shared/utils/validation-helpers');
 const { Course, APPROVAL_STATUS }  = require('../course.model');
 const { notDeletedFilter, deletedOnlyFilter } = require('../../../shared/utils/soft-delete');
 
@@ -28,8 +28,6 @@ const DELETED_ONLY = deletedOnlyFilter(Course);
 
 // ─── ROLE GUARDS ──────────────────────────────────────────────────────────────
 
-/** ADMIN and DIRECTOR — cross-campus, full access */
-const isGlobalRole = (role) => role === 'ADMIN' || role === 'DIRECTOR';
 
 /** ADMIN, DIRECTOR, CAMPUS_MANAGER */
 const isManagerRole = (role) => isGlobalRole(role) || role === 'CAMPUS_MANAGER';

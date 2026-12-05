@@ -368,7 +368,7 @@ ERP now has 21 namespaces across its 10 locales (`space`, `value` added).
 Open: the pre-existing announcement edit-button accessibility defect that stopped the full
 visual harness (fixed 2026-12-05, frontend `fix/announcement-edit-label`), seven new upstream dependency advisories that keep `audit:ci` red (patched
 on `fix/dependency-advisories`, 2026-12-05: eight by then, gate green, no new exception), eleven
-local `isGlobalRole` copies (feature note §14), and translation review by native speakers.
+local `isGlobalRole` copies (feature note §14; replaced on `refactor/shared-is-global-role`), and translation review by native speakers.
 
 ### Approved presentation work — 2026-09-18
 

@@ -38,7 +38,7 @@ const {
   sendPaginated,
   sendNotFound,
 } = require('../../../shared/utils/response-helpers');
-const { isValidObjectId, buildCampusFilter: deriveCampusFilter } = require('../../../shared/utils/validation-helpers');
+const { isValidObjectId, isGlobalRole, buildCampusFilter: deriveCampusFilter } = require('../../../shared/utils/validation-helpers');
 const { admissionHandler } = require('../../../shared/utils/admission-response');
 const admission = require('../admission.service');
 const admissionAccess = require('../admission.access.service');
@@ -46,7 +46,6 @@ const { csvField } = require('../../../shared/utils/csv');
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
 
-const isGlobalRole   = (role) => role === 'ADMIN' || role === 'DIRECTOR';
 const isPartnerRole  = (role) => role === 'PARTNER';
 
 const buildCampusFilter = (req) => deriveCampusFilter(req.user, req.query.campusId);

@@ -12,14 +12,13 @@ const {
 } = require('../../../shared/utils/response-helpers');
 const {
   isValidObjectId,
+  isGlobalRole,
   buildCampusFilter,
 } = require('../../../shared/utils/validation-helpers');
 // Lazy require: teacher.config will consume the class facade in C4 (cycle class ↔ teacher)
 const validateTeacherBelongsToCampus = (...args) =>
   require('../../teacher').service.validateTeacherBelongsToCampus(...args);
 
-/** Global roles bypass campus isolation (cross-campus access). */
-const isGlobalRole = (role) => role === 'ADMIN' || role === 'DIRECTOR';
 
 // Pagination guards — prevent NaN skips and unbounded result sets at scale.
 // 200 accommodates existing dropdown callers (results / print / examination

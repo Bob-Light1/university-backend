@@ -12,9 +12,8 @@ const {
   sendForbidden,
   asyncHandler,
 } = require('../../../shared/utils/response-helpers');
-const { isValidObjectId } = require('../../../shared/utils/validation-helpers');
+const { isValidObjectId, isGlobalRole } = require('../../../shared/utils/validation-helpers');
 
-const isGlobalRole = (role) => ['ADMIN', 'DIRECTOR'].includes(role);
 
 /**
  * Maps repository/Mongoose errors to the right HTTP response.
