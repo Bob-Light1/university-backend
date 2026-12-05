@@ -28,6 +28,7 @@ const {
 } = require('./controllers/campus.entitlement.controller');
 
 const { authenticate, authorize, optionalAuth } = require('../../shared/middleware/auth');
+const { validateCampusUpdate } = require('./validations/campus-update.schema');
 const { loginLimiter, strictLimiter, apiLimiter } = require('../../shared/middleware/rate-limiter');
 
 
@@ -101,12 +102,15 @@ router.get(
 
 /**
  * @route   PUT /api/campus/:id
- * @desc    Update campus information
- * @access  ADMIN, DIRECTOR, CAMPUS_MANAGER (own campus only)
+ * @desc    Update campus identity, contact and portal presentation fields.
+ *          The body is checked against a role-aware allowlist first: the offer,
+ *          commission, admission and i18n defaults each have their own route.
+ * @access  ADMIN, DIRECTOR, CAMPUS_MANAGER (own campus; contact and location only)
  */
 router.put(
   "/:id",
   authorize(['ADMIN', 'DIRECTOR', 'CAMPUS_MANAGER']),
+  validateCampusUpdate,
   updateCampus
 );
 

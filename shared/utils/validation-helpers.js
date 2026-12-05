@@ -112,6 +112,17 @@ const canAccessCampus = (user, campusId) => {
   return user.campusId && user.campusId.toString() === campusId.toString();
 };
 
+/** Roles whose scope spans every campus (CLAUDE.md §2). */
+const GLOBAL_ROLES = Object.freeze(['ADMIN', 'DIRECTOR']);
+
+/**
+ * Whether a role is global (cross-campus). The single definition behind
+ * buildCampusFilter(); prefer it to a local `['ADMIN','DIRECTOR'].includes()`.
+ * @param {string} role
+ * @returns {boolean}
+ */
+const isGlobalRole = (role) => GLOBAL_ROLES.includes(role);
+
 /**
  * Build a MongoDB campus isolation filter based on the authenticated user's role.
  *
@@ -131,9 +142,7 @@ const canAccessCampus = (user, campusId) => {
  * @throws  {Error}  When a non-global role has no valid campusId
  */
 const buildCampusFilter = (user, requestedCampusId = null) => {
-  const GLOBAL_ROLES = ['ADMIN', 'DIRECTOR'];
-
-  if (GLOBAL_ROLES.includes(user.role)) {
+  if (isGlobalRole(user.role)) {
     // Global roles: optionally scope to a specific campus
     return requestedCampusId && isValidObjectId(requestedCampusId)
       ? { schoolCampus: requestedCampusId }
@@ -227,6 +236,8 @@ module.exports = {
   // Permission validation
   canAccessCampus,
   buildCampusFilter,
+  isGlobalRole,
+  GLOBAL_ROLES,
   isResourceOwner,
 
   // Input validation
