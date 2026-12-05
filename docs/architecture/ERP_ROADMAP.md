@@ -365,8 +365,8 @@ bug de ce projet capable de coûter le produit entier.
 `IMPLEMENTED — COMMITTED, NOT RELEASED`: [Institution showcase, role spaces and value delivered](INSTITUTION_SHOWCASE.md),
 B1 + B2 (portal contract unchanged). Supersedes the 2026-09-18 product home for `/`.
 ERP now has 21 namespaces across its 10 locales (`space`, `value` added).
-Open: the pre-existing announcement edit-button accessibility defect that stops the full
-visual harness, seven new upstream dependency advisories that keep `audit:ci` red, eleven
+Open: the pre-existing announcement edit-button accessibility defect that stopped the full
+visual harness (fixed 2026-12-05, frontend `fix/announcement-edit-label`), seven new upstream dependency advisories that keep `audit:ci` red, eleven
 local `isGlobalRole` copies (feature note §14), and translation review by native speakers.
 
 ### Approved presentation work — 2026-09-18

@@ -1,4 +1,5 @@
 'use strict';
+/* global document */
 
 /** @file announcement-audit.visual.js @description Rendered announcement workflow and persisted audit checks in two roles and themes. */
 const assert = require('node:assert/strict');
@@ -14,8 +15,15 @@ const { STATUS } = require('../../modules/announcement/announcement.constants');
 async function checkAnnouncementAudit({ browser, accounts, dist, shots, record }) {
   assertTestDatabaseUri(process.env.MONGODB_URI);
   await prepareAuditJournal({ apply: true });
-  const labels = JSON.parse(fs.readFileSync(path.join(dist, 'locales/en/announcements.json')));
-  const common = JSON.parse(fs.readFileSync(path.join(dist, 'locales/en/common.json')));
+  /**
+   * The catalogue of the language the page renders. Each fixture account keeps
+   * its saved language, which wins over the i18nextLng hint below — the campus
+   * manager reads French, so English labels never match its buttons.
+   */
+  const catalogFor = (lang) => {
+    const read = (namespace) => JSON.parse(fs.readFileSync(path.join(dist, `locales/${lang}/${namespace}.json`)));
+    return { labels: read('announcements'), common: read('common') };
+  };
   const campus = accounts.campuses.A.id;
   const Announcement = mongoose.model('Announcement'); const AuditEvent = mongoose.model('AuditEvent');
   const Campus = mongoose.model('Campus');
@@ -40,8 +48,17 @@ async function checkAnnouncementAudit({ browser, accounts, dist, shots, record }
           localStorage.setItem('token', data.token); localStorage.setItem('user', JSON.stringify({ ...data.user, userType }));
           localStorage.setItem('userType', userType); localStorage.setItem('i18nextLng', 'en');
         }, session, type);
-        const responseFor = (id, operation, method = 'PATCH') => page.waitForResponse(response =>
-          new URL(response.url()).pathname === `/api/announcements/${id}${operation ? `/${operation}` : ''}` && response.request().method() === method);
+        /**
+         * Armed before the click that triggers it. If that click fails, nobody
+         * awaits the promise: its later timeout must not surface as an unhandled
+         * rejection that stops every later act. Awaiting it still rejects.
+         */
+        const responseFor = (id, operation, method = 'PATCH') => {
+          const response = page.waitForResponse(candidate =>
+            new URL(candidate.url()).pathname === `/api/announcements/${id}${operation ? `/${operation}` : ''}` && candidate.request().method() === method);
+          response.catch(() => {});
+          return response;
+        };
         /** Find the current row after each consumer refetch and click its translated icon label. */
         const clickRow = async (title, action) => {
           const element = await page.waitForFunction((text, label) => {
@@ -50,26 +67,33 @@ async function checkAnnouncementAudit({ browser, accounts, dist, shots, record }
           }, {}, title, action);
           await element.asElement().click(); await element.dispose();
         };
-        const confirm = async () => {
+        const confirm = async (common) => {
           const button = await page.waitForFunction(label => [...document.querySelectorAll('[role="dialog"] button')].find(node => node.textContent.trim() === label), {}, common.action.confirm);
           await button.asElement().click(); await button.dispose();
           await page.waitForSelector('[role="dialog"]', { hidden: true });
         };
         for (const theme of ['light', 'dark']) {
           const label = `Announcement audit: ${role} ${theme}`;
+          // Named steps: a 15 s timeout says nothing about where the workflow stopped.
+          let step = 'theme preference';
           try {
             const themed = await fetch('http://localhost:5000/api/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` }, body: JSON.stringify({ theme }) });
             assert.equal(themed.status, 200);
             const title = `Audit browser ${type} ${theme}`;
             const doc = await Announcement.create({ schoolCampus: campus, title, content: 'Synthetic browser content' });
+            step = 'open the announcements page';
             await page.goto(`http://localhost:5173/campus/${campus}/notification`, { waitUntil: 'networkidle2' });
             await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, {}, theme);
-            const published = responseFor(doc.id, 'publish'); await clickRow(title, labels.action.publish); await confirm(); assert.equal((await published).status(), 200);
+            const { labels, common } = catalogFor(await page.evaluate(() => document.documentElement.lang));
+            step = 'publish';
+            const published = responseFor(doc.id, 'publish'); await clickRow(title, labels.action.publish); await confirm(common); assert.equal((await published).status(), 200);
             assert.equal(await AuditEvent.countDocuments({ entityId: doc._id }), 0);
-            const archived = responseFor(doc.id, 'archive'); await clickRow(title, labels.action.archive); await confirm(); assert.equal((await archived).status(), 200);
+            step = 'archive';
+            const archived = responseFor(doc.id, 'archive'); await clickRow(title, labels.action.archive); await confirm(common); assert.equal((await archived).status(), 200);
             const rows = await AuditEvent.find({ entityId: doc._id }).lean(); assert.equal(rows.length, 1); assert.equal(rows[0].actor.role, role);
             assert.equal(String(rows[0].schoolCampus), campus); assert.equal((await Announcement.findById(doc._id).lean()).status, STATUS.ARCHIVED);
             record(`${label} publishes and archives atomically`, true);
+            step = 'edit';
             await clickRow(title, labels.action.edit);
             const input = await page.waitForSelector('[role="dialog"] [name="title"]', { visible: true });
             await input.click({ count: 3 }); await input.press('Backspace'); await input.type(`${title} edited`);
@@ -80,7 +104,10 @@ async function checkAnnouncementAudit({ browser, accounts, dist, shots, record }
             await page.waitForFunction(text => document.querySelector('main')?.innerText.includes(text), {}, `${title} edited`);
             await page.screenshot({ path: path.join(shots, `announcement-audit-${type}-${theme}.png`) });
             record(`${label} edits archived content with a redacted event`, true);
-          } catch (error) { record(label, false, error.message); }
+          } catch (error) {
+            await page.screenshot({ path: path.join(shots, `announcement-audit-${type}-${theme}-failed.png`) }).catch(() => {});
+            record(label, false, `${step}: ${error.message}`);
+          }
         }
       } finally { await context.close(); }
     }
