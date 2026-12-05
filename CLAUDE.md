@@ -493,6 +493,23 @@ the owned MongoDB retention journey also exercises actual connection-option
 sanitization. All six fail on 8.24.4 and pass on 8.24.7. The dependency gate's
 three existing exceptions are unchanged. [Evidence and upstream references](docs/architecture/features/cross-module-audit.md).
 
+The 2026-12-05 dependency pass clears eight advisories published after the last
+green gate, each with a patch release inside the existing major line:
+Mongoose 8.24.7 → 8.24.12 (GHSA-25v4-hrwm-qj9f `sanitizeFilter` internal
+operators, GHSA-xfcm-rmv3-crmq `sanitizeProjection` bypasses; mquery and the
+driver unchanged), `basic-ftp` 6.2.1 → 6.2.6 through the override below
+(GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr), `ws` 8.21.3 → 8.23.1 under
+`puppeteer-core` (GHSA-37g9-w4hg-h9qr, unbounded automatic pongs) and
+`cross-spawn` 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+GHSA-w3gc-668g-rf8f). Production enables neither Mongoose sanitize option today
+(express-mongo-sanitize strips `$` keys first); the regressions pin them anyway.
+Real-library regressions, all seen red on the old versions:
+`mongoose-dependency.test.js` (3 new), `ws-dependency.test.js` (a loopback peer
+floods pings and stops reading; the patched client must drop it) and the existing
+`ftp-dependency.test.js` (3). `cross-spawn` is Windows-only and reached only by
+eslint/jest, so no Linux run can observe the defect: the gate itself is its check.
+No exception was added; the three named ones are unchanged.
+
 **`package.json` carries six `overrides`, all load-bearing** — none is cosmetic:
 - `proxy-addr: ^2.0.8` — patches GHSA-jqcg-44mw-7w3h in Express proxy trust; preserves normal loopback trust and rejects spoofing through incorrectly mapped IPv6 subnets.
 - `source-map-js: ^1.2.2` — patches GHSA-68fv-2mgg-jv7q on the sanitize-html/PostCSS path.
@@ -508,8 +525,8 @@ three existing exceptions are unchanged. [Evidence and upstream references](docs
   `peerDependencies` still pin `cloudinary@^1.21.0`, the vulnerable line. It touches exactly two
   methods (`uploader.upload_stream`, `uploader.destroy`), both unchanged in v2. **Without this
   override a clean `npm install` stops on `ERESOLVE`.**
-- `get-uri → basic-ftp: ^6.2.1` — fixes GHSA-c475-qrg2-pj4r in the transitive
-  Puppeteer proxy chain. Node 20/CommonJS remain supported. The real loopback
+- `get-uri → basic-ftp: ^6.2.4` — fixes GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r and
+  GHSA-r4jh-29pc-gfqr in the transitive Puppeteer proxy chain. Node 20/CommonJS remain supported. The real loopback
   `tests/integration/ftp-dependency.test.js` covers get-uri's listing-metadata
   fallback and download; no new advisory exception is added.
 

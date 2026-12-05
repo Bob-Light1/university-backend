@@ -2,8 +2,11 @@
 
 /**
  * @file mongoose-dependency.test.js
- * @description Real Mongoose regressions for the 8.24.7 security patch.
- * Potentially polluting inputs run in separate processes, never in Jest's process.
+ * @description Real Mongoose regressions for the 8.24.7 and 8.24.10 security
+ * patches. Potentially polluting inputs run in separate processes, never in
+ * Jest's process. Production does not enable `sanitizeFilter` or
+ * `sanitizeProjection` today (express-mongo-sanitize strips `$` keys first);
+ * these pin the options for the day a caller relies on them.
  */
 
 const path = require('node:path');
@@ -98,5 +101,39 @@ test('virtual definitions cannot traverse prototype paths', () => {
     schema.virtual('label').get(function () { return this.name; });
     const Probe = mongoose.model('VirtualProbe', schema);
     assert.equal(new Probe({ name: 'synthetic' }).label, 'synthetic');
+  `);
+});
+
+// GHSA-25v4-hrwm-qj9f (fixed in 8.24.10): internal top-level operators carry
+// sub-filters that sanitizeFilter never inspected.
+test('sanitizeFilter refuses internal top-level operators that carry sub-filters', () => {
+  verifyInChild(`
+    const connection = mongoose.createConnection();
+    const Probe = connection.model('XorProbe', new mongoose.Schema({ value: String }));
+    let reached = false;
+    Probe.collection.findOne = async () => { reached = true; return null; };
+    const injected = { $_internalSchemaXor: [{ value: { $ne: null } }, { value: 'synthetic' }] };
+    await assert.rejects(Probe.findOne(injected).setOptions({ sanitizeFilter: true }).exec(), /not allowed with sanitizeFilter/);
+    assert.equal(reached, false);
+    // $or is still traversed, not refused.
+    await Probe.findOne({ $or: [{ value: 'synthetic' }] }).setOptions({ sanitizeFilter: true });
+    assert.equal(reached, true);
+  `);
+});
+
+// GHSA-xfcm-rmv3-crmq (fixed in 8.24.10): projection forms that re-included
+// fields the schema hides with `select: false`.
+test.each([
+  ['an exclusive projection with +path', "'-name +password'", { name: 0, password: 0 }],
+  ['an aggregation expression', "{ name: { $concat: ['$password'] } }", { name: 1 }],
+])('sanitizeProjection keeps select:false fields hidden through %s', (_label, selection, expected) => {
+  verifyInChild(`
+    const connection = mongoose.createConnection();
+    const schema = new mongoose.Schema({ name: String, password: { type: String, select: false } });
+    const Probe = connection.model('ProjectionProbe', schema);
+    let projection;
+    Probe.collection.findOne = async (_filter, options) => { projection = options.projection; return null; };
+    await Probe.findOne({}).setOptions({ sanitizeProjection: true }).select(${selection}).exec();
+    assert.deepEqual(projection, ${JSON.stringify(expected)});
   `);
 });

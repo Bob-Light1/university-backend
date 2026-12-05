@@ -20,9 +20,15 @@ let controlServer;
 let listingFacts = '';
 beforeEach(() => { listingFacts = ''; });
 
-/** Track every owned socket so failed assertions cannot leave listeners behind. */
+/**
+ * Track every owned socket so failed assertions cannot leave listeners behind.
+ * A patched client that refuses a value closes its connection with replies
+ * still unread, so the fixture sees a reset: that is the client's outcome,
+ * asserted by each test, not a fixture failure.
+ */
 const track = socket => {
   sockets.add(socket);
+  socket.on('error', () => {});
   socket.on('close', () => sockets.delete(socket));
   return socket;
 };
