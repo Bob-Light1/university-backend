@@ -259,6 +259,24 @@ Future journal release needs an operator to inspect and explicitly apply
 The command is implemented for indexes only; source eligibility/scope reconciliation
 is still unimplemented and must not be presented as runnable or certified coverage.
 
+## Institution showcase emitter — 2026-12-04
+
+The [institution showcase](../INSTITUTION_SHOWCASE.md) is the second production
+emitter. `PATCH /api/admin/showcase` (ADMIN only) saves the global singleton and
+appends one `configure` event in the same transaction: scope `GLOBAL`,
+`schoolCampus: null`, `ENTITY_MODULE.InstitutionShowcase = 'campus'`. The audit
+validation now reads `GLOBAL_ENTITY_TYPES = ['Course', 'InstitutionShowcase']`
+instead of a literal; `GLOBAL` stays refused for `Announcement`.
+
+The source declares 52 fields: mode, default locale, seven sections and three figure
+switches are typed; the forty establishment texts (10 locales × 4 keys) are
+`REDACTED`, so the journal records that a text changed, never its content. A change
+that changes nothing writes and records nothing; a stale revision is a 409 before
+any write; a retried transaction keeps one mutation handle. The owned proof is
+`npm run test:showcase` (real replica set: append, rollback on audit failure,
+concurrent first saves). Like the announcement increment, this does not close row 8:
+there is still no consultation screen, export or settings surface.
+
 ## Announcement emitter increment — 2026-11-20
 
 The next row-8 increment connects the existing announcement management routes and

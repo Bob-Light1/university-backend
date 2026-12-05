@@ -76,6 +76,11 @@ Admission orchestration is exposed by `partner.service.admission` and
 normalization/storage by the document facade. See the
 [admission contract](docs/architecture/features/online-admission.md).
 
+The institution showcase (public home) is owned by `campus`: its facade exposes
+`getShowcaseConfig` / `updateShowcaseConfig` / `previewShowcase` for the ADMIN routes,
+and the "value delivered" report reads each source module's `measureValue()` through
+its facade (ten modules). See [INSTITUTION_SHOWCASE.md](docs/architecture/INSTITUTION_SHOWCASE.md).
+
 WhatsApp delivery is exposed through `notification.service.whatsapp`; explicit
 phone-bound consent is owned by `settings.service.whatsappConsent`. Operational
 monthly `WhatsAppUsage` records belong to notification and use `schoolCampus`.
@@ -428,6 +433,11 @@ to close it.
   cannot see this: assert it with an `Origin` header, as `tests/integration/finance.receipt.test.js`
   does. Adding a route that streams a file means checking this list, not only the route.
 - `campusId` never from `req.body` for scoped roles.
+- `PUT /api/campus/:id` goes through a **role-aware allowlist** (`campus/validations/campus-update.schema.js`):
+  unknown key → 400, key not allowed for the role → 403. A campus manager edits contact and
+  location only — never `entitlement`, `status`, `campusSlug`, `commissionConfig` or `campus_name`;
+  the offer, commission, admission and i18n settings each have their own route. Anonymous
+  `GET /api/campus/all` searches `campus_name` only, lists active campuses only, no manager name.
 - Passwords: bcrypt rounds = 12. Access JWTs use HS256 and issuer pinning, `{ id, role, campusId?, sid }`, and a 15-minute expiry. Live sessions and current account snapshots are mandatory; seven-day refresh credentials rotate in HttpOnly cookies. Five failed password checks lock the model/account for 15 minutes.
 - Append-only audit log entry on every post-publication mutation.
 
@@ -557,6 +567,9 @@ SIGTERM cleanup. The production startup command is unaffected.
 /api/partners/leads/:id/dossier  (management metadata, files, access rotation/revocation)
 /api/public/admission  (private candidate dossier/files/submit, uniform request-access)
 /api/danger-zone  (harmonized permanent deletion — see §5.2)
+/api/campus/showcase  (public GET: institution showcase payload, own limiter, HTTP-cacheable)
+/api/campus/:campusId/value  (GET "value delivered" report; ADMIN/DIRECTOR any, manager own)
+/api/admin/showcase  (ADMIN: GET config + revision, PATCH audited; POST /preview stores nothing)
 /api/ai  (Phase 3 gateway — inert without AI_SERVICE_URL)
 /internal/ai  (S2S read API for ai-service — never published by the reverse proxy)
 /api/schedules/student  /api/schedules/teacher
@@ -569,8 +582,13 @@ SIGTERM cleanup. The production startup command is unaffected.
 
 ## Deployment product presentation
 
-The ERP product home is separate from applicant intake. Configuration and verification
-are documented in [product-home-and-branding.md](docs/architecture/features/product-home-and-branding.md).
+The ERP home page presents the **client establishment**, not the product: the
+[institution showcase](docs/architecture/INSTITUTION_SHOWCASE.md) (modes `full` /
+`institution` / `login`, ADMIN-only, audited, fail-closed to sign-in only). Its rules
+supersede [product-home-and-branding.md](docs/architecture/features/product-home-and-branding.md)
+for `/`; that note still owns deployment branding elsewhere. Applicant intake stays in
+the portal. `BRAND_NAME` names the establishment; the first `PORTAL_URL` value (HTTPS
+outside loopback) builds the campus enrollment links.
 `shared/configs/brand.config.js` resolves `PRODUCT_BRAND_NAME` (default Wewigo) for
 software metadata and preserves `BRAND_NAME` / `NEXT_PUBLIC_BRAND_NAME` for existing
 institutional notifications. Sender addresses remain explicit configuration.
@@ -663,6 +681,19 @@ The former AI-only GET/PUT endpoint and writable `features` / `aiEntitlement`
 schema paths are retired. Explicit raw compatibility reads and historical
 `aiEntitlementAudit` remain; the unified admin response merges both ledgers,
 newest first (latest 20). See `docs/architecture/features/entitlement-legacy-retirement.md`.
+
+**Institution showcase & value delivered** (`campus`, `/api/campus/showcase`,
+`/api/admin/showcase`, `/api/campus/:campusId/value`) — the public home of the
+deployment and the measured report shown to directors and campus managers.
+`InstitutionShowcase` is a global singleton with no deletion marker; PATCH quotes a
+`revision` (409 when stale) and appends a `GLOBAL` `AuditEvent` in the same transaction,
+texts `REDACTED`. Public payload: same for every visitor of a locale, process cache 5 min,
+degraded payloads 15 s and `no-store`; figures opt-in, institution-wide, floored,
+suppressed below 50 / 50 / 2. Value metrics: seventeen keys from ten `measureValue()`
+facades, rolling UTC windows against the previous one, `hidden` modules omitted.
+`scripts/prepare-institution-showcase.js` prepares the singleton and five read indexes
+(dry run by default, `--apply`). No cron, no new entitlement key.
+[Contract and evidence](docs/architecture/INSTITUTION_SHOWCASE.md).
 
 **Locale** — `shared/middleware/locale.middleware.js` applied globally.
 

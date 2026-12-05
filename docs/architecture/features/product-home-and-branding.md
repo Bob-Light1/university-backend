@@ -1,5 +1,10 @@
 # Product home and deployment branding
 
+> **Superseded for `/` on 2026-12-04** by the [institution showcase](../INSTITUTION_SHOWCASE.md):
+> the home page now presents the client establishment (modes `full` / `institution` / `login`),
+> the synthetic product preview and the commercial hero are removed. The deployment-brand rules
+> below (product name, logo fallback, sender identity, portal brand) still apply elsewhere.
+
 Status: implementation complete; platform release remains subject to the recorded validation limits and frontend lint debt.
 Approved by the owner on 2026-09-18. Verification updated on 2026-09-19.
 

@@ -57,6 +57,12 @@ transaction or embedded history is not proof of unified-journal coverage.
 | `Announcement`: `publishedAt` or current `published` | `modules/announcement/controllers/announcement.admin.controller.js`: update/publish/archive/pin/delete; `modules/announcement/announcement.repository.js`: `archiveExpired`, `unpinExpired` | Archived formerly published announcements remain editable and in scope. Draft-only archives with no publication evidence are not. Both sweeps must enumerate affected rows in bounded transactions, recording actual old/new values and a job actor. Preserve `deletedAt` versus lifecycle `archived` semantics. |
 | Global `Course`: `APPROVED` or prior approved `approvalHistory` | `modules/course/controllers/course.crud.controller.js`: update/archive/restore; resource controller; `modules/course/course.repository.js`: `cloneAsNewVersion` | Approval, not `visibility: PUBLIC`, establishes the effective catalogue boundary: `listApproved` serves approved courses without a PUBLIC-only filter. Keep global scope. Journal approved mutable fields, resource changes, archive/restore and old-version `isLatestVersion` changes. A new draft version is not an edit to the old published content. Preserve the existing clone transaction. |
 
+## Deployment configuration
+
+| Source | Inspected writers and callers | Required integration and regression |
+|---|---|---|
+| Global `InstitutionShowcase` singleton (every saved configuration is effective: it is the public home) | `modules/campus/showcase.service.js`: `updateShowcaseConfig`, reached only by `PATCH /api/admin/showcase` (ADMIN) | **Integrated 2026-12-04**: business write and `GLOBAL` event in one transaction, texts redacted, revision-checked; see `cross-module-audit.md` "Institution showcase emitter". The preview route writes nothing and is not an emitter. |
+
 ## Finance and admission
 
 | Source and boundary | Inspected writers and callers | Required integration and regression |

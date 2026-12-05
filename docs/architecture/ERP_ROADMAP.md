@@ -103,6 +103,19 @@ fichier fait foi ; la vue rendue est un instantané daté, jamais l'inverse.
 
 ## §0 — Tableau de bord des phases
 
+2026-12-04 institution showcase (owner-approved presentation work, outside the
+phase order): the ERP home now presents the client establishment, with ADMIN-only,
+audited modes `full` / `institution` / `login`. Every role dashboard gains a
+"Your space" card, and directors and campus managers get a measured "value
+delivered" report (17 metrics from 10 module facades). Six security defects found
+during design are closed with red-first tests: a campus manager could self-upgrade
+the offer through `PUT /api/campus/:id`; anonymous campus search exposed manager
+e-mails; a default personal sales address; invented public figures; session
+overwrite; localhost portal links. The showcase singleton is the second production
+emitter of the row-8 journal (`GLOBAL`, texts redacted); row 8 stays in progress.
+[Contract, audits and evidence](INSTITUTION_SHOWCASE.md). Committed on 2026-12-05,
+not pushed or released; no phase, tier or price changes.
+
 2026-11-12 implementation continuation: the row-8 shared `AuditEvent` storage,
 explicit projections, transaction-required writer, retention declarations and
 dry-run-first index preparation are implemented. Production emitters and the
@@ -346,6 +359,15 @@ campus** de la phase 2. Un défaut d'isolation entre établissements est le seul
 bug de ce projet capable de coûter le produit entier.
 
 ---
+
+### Approved presentation work — 2026-12-04
+
+`IMPLEMENTED — COMMITTED, NOT RELEASED`: [Institution showcase, role spaces and value delivered](INSTITUTION_SHOWCASE.md),
+B1 + B2 (portal contract unchanged). Supersedes the 2026-09-18 product home for `/`.
+ERP now has 21 namespaces across its 10 locales (`space`, `value` added).
+Open: the pre-existing announcement edit-button accessibility defect that stops the full
+visual harness, seven new upstream dependency advisories that keep `audit:ci` red, eleven
+local `isGlobalRole` copies (feature note §14), and translation review by native speakers.
 
 ### Approved presentation work — 2026-09-18
 
