@@ -52,6 +52,14 @@ const countActiveTeachers = (campusId, { createdSince } = {}) =>
     ...(createdSince ? { createdAt: { $gte: createdSince } } : {}),
   });
 
+/**
+ * Counts teachers in an exact status, on one campus or across the institution
+ * when no campus is given (public showcase figures).
+ * @param {{ status: string, campusId?: string|ObjectId }} params
+ */
+const countTeachersByStatus = ({ status, campusId }) =>
+  Teacher.countDocuments({ status, ...(campusId ? { schoolCampus: campusId } : {}) });
+
 /** Counts the non-archived teachers of a department (archival guard). */
 const countActiveInDepartment = (departmentId) =>
   Teacher.countDocuments({ department: departmentId, status: { $ne: 'archived' } });
@@ -512,6 +520,7 @@ module.exports = {
   getTeacherCampusRef,
   countTeachersByIdsOnCampus,
   countActiveTeachers,
+  countTeachersByStatus,
   countActiveInDepartment,
   getTeacherForPayslip,
   findActiveTeacherRef,

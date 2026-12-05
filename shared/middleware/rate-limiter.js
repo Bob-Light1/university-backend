@@ -70,6 +70,16 @@ const loginLimiter = rateLimit({
 });
 
 /**
+ * Public, cacheable reads metered by their own limiter instead of the general
+ * one. Every visitor of the public home makes this request; behind a school or
+ * campus NAT they share one IP, and on the general 100/15 min budget the page
+ * would stop loading for an entire building. The response is cached, so its
+ * cost does not justify that budget.
+ */
+const OWN_BUDGET_PUBLIC_READS = new Set(['/api/campus/showcase']);
+const hasOwnPublicBudget = (req) => req.method === 'GET' && OWN_BUDGET_PUBLIC_READS.has(`${req.baseUrl}${req.path}`);
+
+/**
  * Rate limiter for general API requests
  * 100 requests per 15 minutes
  */
@@ -77,6 +87,7 @@ const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
   store: makeStore('api'),
+  skip: hasOwnPublicBudget,
   keyGenerator: (req) => ipKeyGenerator(req.ip),
   standardHeaders: true,
   legacyHeaders: false,
@@ -207,6 +218,14 @@ const createCustomLimiter = (windowMinutes, maxRequests, customMessage = null, o
 };
 
 /**
+ * Public institution showcase read: 600 per 15 minutes per IP — enough for a
+ * whole campus behind one address, still a ceiling against scripted floods.
+ */
+const showcaseLimiter = createCustomLimiter(
+  15, 600, 'Too many requests from this network. Please try again in a few minutes.', { prefix: 'showcase' },
+);
+
+/**
  * Closes the shared Redis connection used by the limiters (graceful shutdown).
  * No-op when running on the in-memory store.
  * @returns {Promise<void>}
@@ -222,5 +241,6 @@ module.exports = {
   uploadLimiter,
   pdfLimiter,
   createCustomLimiter,
+  showcaseLimiter,
   shutdownRateLimiter
 };

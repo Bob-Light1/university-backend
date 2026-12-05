@@ -247,12 +247,26 @@ const getActiveCampusBySlug = (campusSlug, select = '_id') =>
 const getActiveCampusById = (campusId, select) =>
   Campus.findOne({ _id: campusId, status: 'active' }).select(select).lean();
 
+/**
+ * Active campuses for the public institution showcase: identity fields only,
+ * sorted by name, bounded. Campuses without a portal slug are listed too — they
+ * exist and belong to the establishment; they simply carry no portal link.
+ */
+const listActiveCampusesForShowcase = (limit) =>
+  Campus.find({ status: 'active' })
+    .select('campus_name campusSlug campus_image location.city location.country')
+    .sort({ campus_name: 1 }).limit(limit).lean();
+
+/** Number of active campuses (showcase figure). */
+const countActiveCampuses = () => Campus.countDocuments({ status: 'active' });
+
 const listActivePublicCampuses = (select) =>
   Campus.find({ status: 'active', campusSlug: { $ne: null } })
     .select(select).sort({ campus_name: 1 }).lean();
 
 module.exports = {
   lockAdmissionCampus, getAdmissionConfig, setAdmissionConfig,
+  listActiveCampusesForShowcase, countActiveCampuses,
   // controller
   create,
   findByEmail,

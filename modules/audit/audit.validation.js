@@ -3,7 +3,7 @@
 /** @file audit.validation.js @description Strict journal validation before persistence and casting. */
 const { isDeepStrictEqual } = require('node:util');
 const mongoose = require('mongoose');
-const { ACTION, SCOPE, ACTOR, MODE, ERROR, LIMIT, ENTITY_MODULE, REFERENCE_TYPES, auditError } = require('./audit.constants');
+const { ACTION, SCOPE, ACTOR, MODE, ERROR, LIMIT, ENTITY_MODULE, GLOBAL_ENTITY_TYPES, REFERENCE_TYPES, auditError } = require('./audit.constants');
 const ID = /^[a-f\d]{24}$/i;
 const UUID = /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i;
 const NAME = /^[a-zA-Z][a-zA-Z\d_.-]*$/;
@@ -34,7 +34,7 @@ function isName(value) {
 function validateMetadata(data) {
   requireValid(Object.hasOwn(ENTITY_MODULE, data.entityType));
   requireValid(data.module === ENTITY_MODULE[data.entityType] && isId(data.entityId));
-  const expectedScope = data.entityType === 'Course' ? SCOPE.GLOBAL : SCOPE.CAMPUS;
+  const expectedScope = GLOBAL_ENTITY_TYPES.includes(data.entityType) ? SCOPE.GLOBAL : SCOPE.CAMPUS;
   requireValid(Object.values(SCOPE).includes(data.scope), ERROR.SCOPE_REQUIRED);
   if (data.entityType !== 'AuditConsultationPolicy') requireValid(data.scope === expectedScope, ERROR.SCOPE_REQUIRED);
   requireValid(data.scope === SCOPE.CAMPUS ? isId(data.schoolCampus) : data.schoolCampus === null, ERROR.SCOPE_REQUIRED);

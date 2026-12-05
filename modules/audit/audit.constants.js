@@ -23,7 +23,10 @@ const ENTITY_MODULE = Object.freeze({
   StudentFee: 'finance', FeePayment: 'finance', PartnerLead: 'partner', PartnerCommission: 'partner',
   Testimonial: 'public-portal', FaqEntry: 'public-portal', CoursePreview: 'public-portal',
   CompetitionPrize: 'public-portal', QuizQuestion: 'public-portal', AuditConsultationPolicy: 'audit',
+  InstitutionShowcase: 'campus',
 });
+/** Entity types with no campus: their events are GLOBAL-scoped, every other type is CAMPUS-scoped. */
+const GLOBAL_ENTITY_TYPES = Object.freeze(['Course', 'InstitutionShowcase']);
 const REFERENCE_TYPES = Object.freeze([...Object.keys(ENTITY_MODULE), 'ExamAppeal', 'DocumentAudit', 'DeletionAudit', 'DocumentShare', 'DocumentVersion', 'Student']);
 
 /** Return a bounded public error without including rejected data. */
@@ -31,4 +34,4 @@ function auditError(code) {
   return Object.assign(new Error(code), { code });
 }
 
-module.exports = Object.freeze({ ACTION, SCOPE, ACTOR, MODE, TYPE, ERROR, LIMIT, ENTITY_MODULE, REFERENCE_TYPES, auditError });
+module.exports = Object.freeze({ ACTION, SCOPE, ACTOR, MODE, TYPE, ERROR, LIMIT, ENTITY_MODULE, GLOBAL_ENTITY_TYPES, REFERENCE_TYPES, auditError });

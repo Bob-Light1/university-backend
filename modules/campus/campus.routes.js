@@ -29,7 +29,8 @@ const {
 
 const { authenticate, authorize, optionalAuth } = require('../../shared/middleware/auth');
 const { validateCampusUpdate } = require('./validations/campus-update.schema');
-const { loginLimiter, strictLimiter, apiLimiter } = require('../../shared/middleware/rate-limiter');
+const { loginLimiter, strictLimiter, apiLimiter, showcaseLimiter } = require('../../shared/middleware/rate-limiter');
+const { getPublicShowcase } = require('./controllers/campus.showcase.controller');
 
 
 const router = express.Router();
@@ -54,6 +55,17 @@ router.post("/login", loginLimiter, loginCampus);
  *          contact details or commission config to anonymous callers.
  */
 router.get("/all", apiLimiter, optionalAuth, getAllCampus);
+
+/**
+ * @route   GET /api/campus/showcase?locale=
+ * @desc    Public institution showcase (home page): mode, sections, establishment
+ *          text, active campuses with portal links, opted-in floored figures.
+ *          Identical for every visitor of a locale — no identity is read, the
+ *          response is HTTP-cacheable. Metered by its own limiter (see
+ *          rate-limiter.js) instead of the general API budget.
+ * @access  Public
+ */
+router.get("/showcase", showcaseLimiter, getPublicShowcase);
 
 // ========================================
 // PROTECTED ROUTES (Authentication Required)

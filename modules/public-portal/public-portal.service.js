@@ -14,6 +14,7 @@
 
 const { runCompetitionClosingJob } = require('./competition.closing.cron');
 const { shutdownIngestionQueue }   = require('./public-portal.queue');
+const { portalState }              = require('./portal-campus');
 const repo = require('./public-portal.repository');
 const { AI_SOURCE_TYPES } = require('../../shared/constants/ai.constants');
 
@@ -169,6 +170,9 @@ const authorizeAiCitations = async ({ role, campusId }, citationsByType) => {
 module.exports = {
   runCompetitionClosingJob,
   shutdownIngestionQueue,
+  // Effective portal entitlement state of a campus (fail-open), for the
+  // campus showcase's enrollment links — one definition, see portal-campus.js.
+  portalState,
   // AI (Phase 3) — public portal corpus ingestion + citation re-authorization
   listAiIngestables,
   authorizeAiCitations,

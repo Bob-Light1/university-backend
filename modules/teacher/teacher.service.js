@@ -8,6 +8,7 @@
  *     (class.controller, teacher.attendance.controller).
  *   - countTeachersOnCampus          : bulk campus guard (gaet).
  *   - countActiveTeachers            : dashboard stats (campus, staff.readonly).
+ *   - countTeachersByStatus          : exact-status count, campus or institution (campus showcase).
  *   - listTeachersForStaff           : staff portal listing (staff.readonly).
  *   - listTeachersForCampusDashboard : campus dashboard listing (campus.controller).
  *   - getTeacherForPayslip           : payslip generation (document.template).
@@ -72,6 +73,16 @@ const countTeachersOnCampus = (teacherIds, campusId) =>
  */
 const countActiveTeachers = (campusId, opts) =>
   teacherRepo.countActiveTeachers(campusId, opts);
+
+/**
+ * Teachers in an exact status, campus-scoped or institution-wide (no campusId).
+ * @param {{ status: string, campusId?: string|ObjectId }} params
+ * @returns {Promise<number>}
+ */
+const countTeachersByStatus = ({ status, campusId } = {}) => {
+  if (!status) throw new Error('countTeachersByStatus requires an explicit status.');
+  return teacherRepo.countTeachersByStatus({ status, campusId });
+};
 
 /**
  * Compte les teachers non archivés rattachés à un département (garde
@@ -274,6 +285,7 @@ module.exports = {
   validateTeacherBelongsToCampus,
   countTeachersOnCampus,
   countActiveTeachers,
+  countTeachersByStatus,
   countActiveInDepartment,
   listTeachersForStaff,
   listTeachersForCampusDashboard,
