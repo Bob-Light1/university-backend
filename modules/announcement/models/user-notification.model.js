@@ -29,5 +29,7 @@ const userNotificationSchema = new mongoose.Schema(
 userNotificationSchema.index({ userId: 1, announcement: 1 }, { unique: true });
 // For "mark all as read" and unread-count queries
 userNotificationSchema.index({ userId: 1, schoolCampus: 1 });
+// "Value delivered" report. Named: owned and created by scripts/prepare-institution-showcase.js.
+userNotificationSchema.index({ schoolCampus: 1, readAt: 1 }, { name: 'user_notification_campus_read' });
 
 module.exports = mongoose.model('UserNotification', userNotificationSchema);

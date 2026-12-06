@@ -7,6 +7,8 @@
 
 const mongoose     = require('mongoose');
 const financeRepo  = require('./finance.repository');
+const { VALUE_METRIC } = require('../../shared/constants/value-metrics.constants');
+const { metric } = require('../../shared/utils/value-window');
 const { computeStatus } = require('./fee-status');
 const { dueReminderKind, preDueWindow } = require('./fee-reminder-kind');
 const { buildReceiptHtml, receiptNumberOf } = require('./fee-receipt.template');
@@ -599,7 +601,17 @@ async function getMonthlyCashflowSeries({ campusId, months = 12 }) {
   };
 }
 
+/**
+ * "Value delivered" metrics owned by this module (payments recorded; a PDF receipt is available for each).
+ * @param {{ campusId: string, windows: object }} params — windows from shared/utils/value-window
+ * @returns {Promise<Array<{ key: string, module: string, value: number, previous: number }>>}
+ */
+async function measureValue({ campusId, windows }) {
+  return [metric(VALUE_METRIC.PAYMENTS_RECORDED, 'finance', await financeRepo.countPaymentsInWindows(campusId, windows))];
+}
+
 module.exports = {
+  measureValue,
   countPendingIncomes,
   countOutstandingFees,
   getFinancialSummary,

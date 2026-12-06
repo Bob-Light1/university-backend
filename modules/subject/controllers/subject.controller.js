@@ -10,6 +10,7 @@ const {
 } = require('../../../shared/utils/response-helpers');
 const {
   isValidObjectId,
+  isGlobalRole,
   buildCampusFilter,
 } = require('../../../shared/utils/validation-helpers');
 const departmentService = require('../../department').service; // department module facade (§3)
@@ -204,8 +205,7 @@ exports.getSubjectById = async (req, res) => {
 
     // Campus isolation check — enforced for every non-global role (CAMPUS_MANAGER,
     // TEACHER, …). Only ADMIN / DIRECTOR may read subjects across campuses.
-    const isGlobalRole = ['ADMIN', 'DIRECTOR'].includes(req.user.role);
-    if (!isGlobalRole) {
+    if (!isGlobalRole(req.user.role)) {
       if (subject.schoolCampus._id.toString() !== String(req.user.campusId)) {
         return sendError(res, 403, 'You can only access subjects from your own campus');
       }

@@ -19,6 +19,7 @@ const Expense         = require('./models/expense.model');
 const ExpenseCategory = require('./models/expense-category.model');
 const StudentFee      = require('./models/studentFee.model');
 const FeePayment      = require('./models/feePayment.model');
+const { countInWindows } = require('../../shared/utils/value-window');
 
 // Populated projections kept minimal: the list/detail views only need the
 // student's display identity and the expense category name. Defined once so
@@ -475,7 +476,15 @@ const findPaymentById = (id, extra = {}) =>
 const findPaymentsByStudent = (studentId, extra = {}) =>
   FeePayment.find({ student: studentId, ...extra }).sort({ paidAt: -1 }).lean();
 
+/**
+ * Payments recorded on a campus in each report window (`paidAt`). FeePayment
+ * carries no deletion marker (CLAUDE.md §5.1): a recorded payment is a record.
+ */
+const countPaymentsInWindows = (campusId, windows) =>
+  countInWindows(FeePayment, { schoolCampus: campusId }, 'paidAt', windows);
+
 module.exports = {
+  countPaymentsInWindows,
   // income
   countByCampusAndStatus,
   createIncome,

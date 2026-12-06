@@ -1,59 +1,107 @@
 # Current task and handoff
 
-Last updated: 2026-11-01.
-Status: COMPLETED — phase 1-B row 7 WhatsApp Business, source/local acceptance.
-Branch: main. Owner requests scoped local commits; no push, deployment or live send.
+Last updated: 2026-11-20.
+Status: IN PROGRESS — announcement emitters on the row-8 storage/writer foundation.
+Branch: main. Backend HEAD remains `95920ac`.
+The owner asks to continue the logical project sequence and describe external work.
+The verified starting tree already contains the uncommitted storage/writer checkpoint
+and its documentation. Those changes are preserved for a dedicated local commit.
+Current scope continues with announcement management and automatic expiry emitters.
+No push, deployment or live provider call.
 
-## Delivered objective and decisions
+## Objective and approved decisions
 
-The [canonical contract and final evidence](architecture/features/whatsapp-business.md)
-own implementation, ordered audits, negative regressions and real activation.
-D-R11 selects monthly campus/tier quotas 500/2,000/5,000 reserved attempts,
-blocking until the next UTC month. Four event families: results, exam grades,
-fee reminders and campus fraud alerts. No Meta account/configuration exists;
-the owner explicitly accepts local validation plus a real-activation runbook.
+Continue phase 1-B row 8 with inventory checkpoint 1: permanent event storage,
+explicit projections, a transaction-required writer and index preparation.
+Roadmap D-R27/D-R28 retain permanent history, configurable consultation,
+mutation-only coverage and the approved financial/admission scope. No later phase
+or commercial revision starts. The [canonical contract](architecture/features/cross-module-audit.md)
+owns implementation details and acceptance.
 
-Backend: approved localized template transport, settings-owned phone-bound consent,
-atomic usage model/repository and campus teardown, signed raw-body callbacks,
-canonical legacy targets, scoped replay and submission fencing, all four emitters.
-The ERP exposes consent in all nine account menus, removes legacy WhatsApp switches,
-and shows delivery state and campus usage in ten locales. No public-portal/AI
-contract or environment change is needed. Course inventories/prose are refreshed;
-author-review markers remain. The required dependency gate also patches the
-transitive follow-redirects lock to 1.16.2 with two observed red/green regressions.
+## Current increment
 
-## Observed verification
+Announcement mutations now run through an owning service transaction. First
+publication sets sticky eligibility; subsequent archive/edit/republication/pin and
+soft deletion append explicit redacted events atomically. Expiry/unpin use bounded
+keyset discovery with transactional rechecks and named system provenance. Existing
+HTTP requests and consumer environment wiring stay compatible.
 
-- Full Jest: 99 suites / 1,815 tests. After the shared-settings mapping extraction:
-  four targeted suites / 39 tests, then all 102 facade assertions pass.
-- Owned WhatsApp API/data journey: 48/48; existing fixture self-check: 36/36,
-  including byte-identical reseeding and all nine logins; base API journey: 25/25.
-- Backend lint: zero errors / 39 existing warnings; final harness lint clean.
-  Dependency gate passes with the same three named exceptions.
-- Actual ERP production build, touched lint and 190 locale combinations pass.
-  The unchanged portal is rebuilt for existing admission browser regressions.
-- Full browser: 224/224, including 22 WhatsApp checks; both themes, admin and
-  campus manager, all originating entitlement states. Six final WhatsApp captures
-  are inspected. Focused flags are unset for this complete run.
-- Final course guard: 67/67 executable solutions and reference checks pass.
-- ERP-WA-001–005 registered via the existing editor/CLI; exact saved/revision
-  bodies, preserved 15 prior cases/revisions, idempotent reimport. Fresh read-only
-  confirmation finds 20 cases/revisions and no campaigns/executions. No manual verdict.
+Current checks: 34 announcement unit/repository checks pass; owned HTTP/Mongo
+journey passes 25/25. Foundation replay passes 388 targeted checks and its separate
+32/32 database proof. Full regression, ordered audits, browser/course checks and
+local commits remain in progress. Results below are historical November 12 evidence.
 
-All 25 audit mutations were detected; the 31 new WhatsApp unit tests were observed
-red. Partial-index, legacy receipt/phone, facade-export and redirect corrections
-have recorded red/green evidence. Browser closing/entry animation readiness races
-are corrected without weakening assertions/deadlines. Interrupted and failed
-attempts remain in the canonical note. Local logs/captures are ignored under
-`tests/fixtures/.generated/whatsapp-closeout-2026-11-01/`; no generated credentials
-or screenshots are staged. Engineering map, roadmap row/§0 and QA dashboard agree.
+## Implemented foundation
 
-## Remaining boundary
+- `modules/audit/`: constants, validation, opaque backend-owned source declarations,
+  scalar/redacted projections, retry-stable operation/mutation identities, session-
+  required service/repository, immutable `AuditEvent` and internal facade.
+- Model guards cover existing-document saves, query/document update/delete,
+  replacement, mixed unordered bulks and aggregate writes. Existing audit ledgers
+  keep their update semantics; the shared deletion plugin accepts an optional
+  error factory for the new journal's stable code.
+- `scripts/prepare-audit-journal.js`: read-only inspection by default; explicit
+  expand-only index creation, conflict/TTL refusal and idempotent verification.
+  No historical scope/eligibility reconciliation is implemented.
+- Hard-delete `RETAIN` declarations for campus and the currently deletable journal
+  source types; facade/registry regression updates; separate unit and owned-database
+  proof via `npm run test:audit-journal`.
+- Engineering map, roadmap dashboard/row, QA dashboard and canonical feature note
+  updated. Existing fixture counts and API/environment contracts are unchanged.
 
-No implementation work remains within the approved local boundary. Real Meta
-account/sender provisioning, approved templates, current Graph version, deployment
-indexes/configuration and signed public callback acceptance require a separately
-authorized activation following the runbook. This handoff does not authorize it.
+No production emitter or source definition is connected. No endpoint, export,
+policy model/settings or ERP screen is delivered. Synthetic proof declarations
+do not audit the existing payment workflow. Row 8 remains IN PROGRESS.
 
-CH-0 independent acceptance, deployed AI SLOs, GED release indexes and hosted
-portal CI retain their owning gates. No CH-2/CH-4 or phase-2 implementation starts.
+## Observed checks in this checkpoint
+
+- Targeted Jest: four suites / 392 tests pass after fixes; earlier registry checks
+  also include soft deletion and frontend entitlement keys.
+- Owned replica-set proof: 32/32, including a driver automatic transient retry,
+  commit/rollback, duplicate-ID refusal, unchanged bytes, no partial unordered
+  mutation, redaction and idempotent index preparation.
+- Feature audit reproduces aggregation-write (two tests), no-op session (two) and
+  raw metadata (one) gaps red before correction. Platform review covers eleven
+  registries; fourteen deliberate test-audit mutations fail and are restored.
+- Final ownership review reproduces and closes missing `partnerId` on commission
+  events; unassigned leads retain their nullable partner semantics.
+- Initial sandboxed database run failed on local port permission (`EPERM`);
+  approved local execution passes without weakening fixture safety guards.
+- Full Jest with installed Chrome: 102 suites / 1,905 tests pass. Lint: zero
+  errors / 39 existing warnings. Dependency gate passes with the same three
+  exceptions. Fixture self-check: 36/36; base API/data journey: 25/25.
+- Sequential course guard: 67/67 and all cited paths resolve. Its first 58/67 run
+  identifies nine stale metric/router checks; source assertions and dated lesson
+  maintenance notes are synchronized in the separate course repo. Historical
+  examples and author-review markers are preserved.
+- A real-Mongo aggregation-guard mutation fails as expected; the final restored
+  proof passes 32/32. Historical retention results remain dated in the feature note.
+
+## Remaining work and next action
+
+Integrate the inventoried production emitters with exact source projections,
+sticky eligibility, persisted before-state, identity/ownership and atomic rollback.
+Include alternate routes/jobs/bulks, mirrors, payment effects, deletion cascades
+and the documented GED assignment defect. Implement source scope/eligibility
+reporting without fabricating historical events.
+
+Implement consultation/export/settings and the ERP consumer with ten locales and
+environment wiring. Finish the ordered full feature checks, browser QA and manual
+case registration before closing row 8. ERP-AUD-001–008 remain proposed, unregistered
+IDs. No Workbench update is required for this internal checkpoint because it changes
+no manual workflow; its README was consulted and no manual verdict is claimed.
+
+## External work retained
+
+The [external-work table](architecture/features/cross-module-audit.md#external-work-retained-outside-local-journal-implementation)
+owns actions and required evidence: independent CH-0 acceptance, provisioned AI
+target/provider and agreed SLO workload, authorized GED TTL index retirement,
+authorized portal push/hosted CI, and Meta sender/templates/private callbacks plus
+one consented live WhatsApp run. They do not block local journal development.
+
+Future journal release also requires target index inspection and explicit apply
+of `scripts/prepare-audit-journal.js`; this script prepares indexes only, not
+legacy eligibility. No production database was touched. CH-2 decision D-06 remains
+open until that work item starts. Logs are ignored under
+`tests/fixtures/.generated/audit-journal-2026-11-12/`; no credentials or personal data
+are added to documentation.

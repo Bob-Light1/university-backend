@@ -28,7 +28,10 @@ const {
 } = require('./controllers/campus.entitlement.controller');
 
 const { authenticate, authorize, optionalAuth } = require('../../shared/middleware/auth');
-const { loginLimiter, strictLimiter, apiLimiter } = require('../../shared/middleware/rate-limiter');
+const { validateCampusUpdate } = require('./validations/campus-update.schema');
+const { loginLimiter, strictLimiter, apiLimiter, showcaseLimiter } = require('../../shared/middleware/rate-limiter');
+const { getPublicShowcase } = require('./controllers/campus.showcase.controller');
+const { getCampusValueReport } = require('./controllers/campus.value.controller');
 
 
 const router = express.Router();
@@ -53,6 +56,17 @@ router.post("/login", loginLimiter, loginCampus);
  *          contact details or commission config to anonymous callers.
  */
 router.get("/all", apiLimiter, optionalAuth, getAllCampus);
+
+/**
+ * @route   GET /api/campus/showcase?locale=
+ * @desc    Public institution showcase (home page): mode, sections, establishment
+ *          text, active campuses with portal links, opted-in floored figures.
+ *          Identical for every visitor of a locale — no identity is read, the
+ *          response is HTTP-cacheable. Metered by its own limiter (see
+ *          rate-limiter.js) instead of the general API budget.
+ * @access  Public
+ */
+router.get("/showcase", showcaseLimiter, getPublicShowcase);
 
 // ========================================
 // PROTECTED ROUTES (Authentication Required)
@@ -101,12 +115,15 @@ router.get(
 
 /**
  * @route   PUT /api/campus/:id
- * @desc    Update campus information
- * @access  ADMIN, DIRECTOR, CAMPUS_MANAGER (own campus only)
+ * @desc    Update campus identity, contact and portal presentation fields.
+ *          The body is checked against a role-aware allowlist first: the offer,
+ *          commission, admission and i18n defaults each have their own route.
+ * @access  ADMIN, DIRECTOR, CAMPUS_MANAGER (own campus; contact and location only)
  */
 router.put(
   "/:id",
   authorize(['ADMIN', 'DIRECTOR', 'CAMPUS_MANAGER']),
+  validateCampusUpdate,
   updateCampus
 );
 
@@ -198,6 +215,18 @@ router.get(
   "/:campusId/dashboard", 
   authorize(['ADMIN', 'DIRECTOR', 'CAMPUS_MANAGER']), 
   getCampusDashboardStats
+);
+
+/**
+ * @route   GET /api/campus/:campusId/value
+ * @desc    "Value delivered": records the platform produced for the campus over a
+ *          rolling period (?period=30d|90d|365d), against the period before
+ * @access  ADMIN, DIRECTOR, CAMPUS_MANAGER (own campus)
+ */
+router.get(
+  "/:campusId/value",
+  authorize(['ADMIN', 'DIRECTOR', 'CAMPUS_MANAGER']),
+  getCampusValueReport
 );
 
 // ========================================

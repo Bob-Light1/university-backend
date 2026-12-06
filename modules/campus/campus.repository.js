@@ -31,26 +31,37 @@ const findByEmailWithPassword = (email) =>
 const touchLastLogin = (id) =>
   Campus.updateOne({ _id: id }, { $set: { lastLogin: new Date() } });
 
-// Public-safe projection: never exposes PII (manager email/phone), business
-// config (commissionConfig), entitlement configuration or auth metadata (lastLogin)
-// to unauthenticated / non-privileged callers of GET /campus/all.
+// Public-safe projection: never exposes personal data (manager name, email,
+// phone), business config (commissionConfig), entitlement configuration or auth
+// metadata (lastLogin) to unauthenticated / non-privileged callers of GET /campus/all.
 const PUBLIC_FIELDS =
-  'campus_name campus_number campus_image manager_name ' +
+  'campus_name campus_number campus_image ' +
   'location.address location.city location.country status campusSlug createdAt';
+
+/** Paths a privileged caller may search; the public view searches the name only. */
+const PRIVILEGED_SEARCH_PATHS = Object.freeze(['campus_name', 'manager_name', 'email', 'campus_number']);
+const PUBLIC_SEARCH_PATHS = Object.freeze(['campus_name']);
 
 /**
  * Paginated list. Filters: status/city/search.
- * @param {boolean} [publicView] — when true, restricts the projection to
- *   public-safe fields (no manager email/phone, commission config, quotas…).
+ *
+ * The public view is constrained on the FILTER as well as on the projection: a
+ * search over a hidden field still answers "match / no match", which rebuilds
+ * the hidden value one character at a time. It is therefore limited to the
+ * campus name and to active campuses, whatever the query string asks.
+ *
+ * @param {boolean} [publicView] — when true, restricts filter and projection to
+ *   public-safe fields (no manager identity or contact, commission config, quotas…).
  * @returns {Promise<{data, total}>}
  */
 const paginate = async ({ status, city, search, skip, limit, publicView = false }) => {
   const filter = {};
-  if (status) filter.status = status;
+  if (publicView) filter.status = 'active';
+  else if (status) filter.status = status;
   if (city) filter['location.city'] = { $regex: escapeRegex(city), $options: 'i' };
   if (search) {
     const rx = (f) => ({ [f]: { $regex: escapeRegex(search), $options: 'i' } });
-    filter.$or = [rx('campus_name'), rx('manager_name'), rx('email'), rx('campus_number')];
+    filter.$or = (publicView ? PUBLIC_SEARCH_PATHS : PRIVILEGED_SEARCH_PATHS).map(rx);
   }
 
   const projection = publicView ? PUBLIC_FIELDS : '-password';
@@ -81,6 +92,10 @@ const updateDefaults = (id, update) =>
 
 const getCampusName = (campusId) =>
   Campus.findById(campusId).select('campus_name').lean();
+
+/** Name and creation date: what the value report needs to label and compare its windows. */
+const getCampusValueContext = (campusId) =>
+  Campus.findById(campusId).select('campus_name createdAt').lean();
 
 const getCampusForPdf = (campusId) =>
   Campus.findById(campusId).select('campus_name campus_image location').lean();
@@ -236,12 +251,27 @@ const getActiveCampusBySlug = (campusSlug, select = '_id') =>
 const getActiveCampusById = (campusId, select) =>
   Campus.findOne({ _id: campusId, status: 'active' }).select(select).lean();
 
+/**
+ * Active campuses for the public institution showcase: identity fields only,
+ * sorted by name, bounded. Campuses without a portal slug are listed too — they
+ * exist and belong to the establishment; they simply carry no portal link.
+ */
+const listActiveCampusesForShowcase = (limit) =>
+  Campus.find({ status: 'active' })
+    .select('campus_name campusSlug campus_image location.city location.country')
+    .sort({ campus_name: 1 }).limit(limit).lean();
+
+/** Number of active campuses (showcase figure). */
+const countActiveCampuses = () => Campus.countDocuments({ status: 'active' });
+
 const listActivePublicCampuses = (select) =>
   Campus.find({ status: 'active', campusSlug: { $ne: null } })
     .select(select).sort({ campus_name: 1 }).lean();
 
 module.exports = {
+  getCampusValueContext,
   lockAdmissionCampus, getAdmissionConfig, setAdmissionConfig,
+  listActiveCampusesForShowcase, countActiveCampuses,
   // controller
   create,
   findByEmail,

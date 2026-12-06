@@ -13,7 +13,7 @@
  */
 
 const MODULES = [
-  'academic-print', 'admin', 'ai', 'announcement', 'campus', 'class', 'course',
+  'academic-print', 'admin', 'ai', 'announcement', 'audit', 'campus', 'class', 'course',
   'department', 'document', 'exam', 'finance', 'gaet', 'level', 'mentor',
   'notification', 'parent', 'partner', 'public-portal', 'result', 'settings',
   'staff', 'student', 'subject', 'teacher',
@@ -32,6 +32,8 @@ describe('Forme de façade { routes, service } pour chaque module', () => {
 describe('API inter-modules — fonctions de service attendues', () => {
   // [module, [functions exposed and consumed elsewhere]]
   const CONTRACTS = [
+    ['audit', ['defineSource', 'createOperation', 'createMutation', 'appendMutation']],
+    ['announcement', ['updateAnnouncement', 'publishAnnouncement', 'archiveAnnouncement', 'togglePin', 'deleteAnnouncement', 'archiveExpired', 'unpinExpired', 'runExpiryJob']],
     ['campus',  ['getCampusName', 'getCampusDefaults', 'getCampusNotificationContact', 'getCampusDocById', 'getActiveCampusBySlug', 'listActivePublicCampuses', 'getCampusAiEntitlement']],
     ['class',   ['countClassesOnCampus', 'resolveClassesForSchedule', 'getClassCampusRef', 'findClassForBulk', 'addTeacherToClasses', 'setClassManager']],
     ['subject', ['countSubjectsOnCampus', 'listCampusSubjects', 'getSubjectCampusRef', 'resolveSubjectForSchedule']],
@@ -67,6 +69,14 @@ describe('API inter-modules — fonctions de service attendues', () => {
     test.each(fns)('expose %s()', (fn) => {
       expect(typeof service[fn]).toBe('function');
     });
+  });
+
+  // The "value delivered" report reads every source through its facade. Derived
+  // from the orchestrator's own list, so a source added there without its
+  // measureValue() fails here rather than as an "unavailable" row in production.
+  const { VALUE_SOURCES } = require('../../modules/campus/campus.value.service');
+  test.each(Object.keys(VALUE_SOURCES))('modules/%s.service exposes measureValue() for the value report', (name) => {
+    expect(typeof require(`../../modules/${name}`).service.measureValue).toBe('function');
   });
 
   test('notification and settings expose their WhatsApp orchestration through facades', () => {

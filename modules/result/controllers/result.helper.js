@@ -17,14 +17,12 @@
  */
 
 const mongoose = require('mongoose');
-const { buildCampusFilter, isValidObjectId } = require('../../../shared/utils/validation-helpers');
+const { buildCampusFilter, isGlobalRole, isValidObjectId } = require('../../../shared/utils/validation-helpers');
 const { sendError, sendForbidden } = require('../../../shared/utils/response-helpers');
 const { RESULT_STATUS, EVALUATION_TYPE, SEMESTER } = require('../models/result.model');
 
 // ─── ROLE GUARDS ──────────────────────────────────────────────────────────────
 
-/** true for ADMIN and DIRECTOR — cross-campus access and lock override */
-const isGlobalRole  = (role) => role === 'ADMIN' || role === 'DIRECTOR';
 
 /** true for ADMIN, DIRECTOR and CAMPUS_MANAGER */
 const isManagerRole = (role) => isGlobalRole(role) || role === 'CAMPUS_MANAGER';

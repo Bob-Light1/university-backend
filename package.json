@@ -18,7 +18,11 @@
     "audit:ci": "node scripts/audit-gate.js",
     "test:watch": "jest --watch",
     "test:portal": "node tests/integration/portal-browser.js",
-    "test:whatsapp": "node tests/fixtures/whatsapp.journey.js"
+    "test:whatsapp": "node tests/fixtures/whatsapp.journey.js",
+    "test:audit-retention": "node tests/fixtures/audit-retention.journey.js",
+    "test:audit-journal": "node tests/fixtures/audit-journal.journey.js",
+    "test:announcement-audit": "node tests/fixtures/announcement-audit.journey.js",
+    "test:showcase": "node tests/fixtures/showcase.journey.js"
   },
   "engines": {
     "node": "20.x"
@@ -40,7 +44,7 @@
     "helmet": "^8.1.0",
     "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^8.19.1",
+    "mongoose": "^8.24.10",
     "multer": "^1.4.5-lts.1",
     "multer-storage-cloudinary": "^4.0.0",
     "nanoid": "^5.1.6",
@@ -68,7 +72,7 @@
     "uuid": "^11.1.1",
     "browserslist": "^4.28.8",
     "get-uri": {
-      "basic-ftp": "^6.2.1"
+      "basic-ftp": "^6.2.4"
     },
     "multer-storage-cloudinary": {
       "cloudinary": "$cloudinary"

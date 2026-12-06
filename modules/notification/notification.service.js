@@ -23,7 +23,9 @@ const config    = require('../../shared/configs/general.config');
 const privateContent = require('./notification.private');
 const whatsapp = require('./whatsapp.service');
 const { normalizePhone, REASONS } = require('../../shared/constants/whatsapp.constants');
-const { featureOfTemplate } = require('./notification.features');
+const { featureOfTemplate, TEMPLATE_FEATURES } = require('./notification.features');
+const { VALUE_METRIC } = require('../../shared/constants/value-metrics.constants');
+const { metric } = require('../../shared/utils/value-window');
 // Lazy: the entitlement service reaches the campus facade, which is a module hub.
 const entitlementJobs = () => require('../../shared/lib/entitlement').jobs;
 
@@ -279,7 +281,38 @@ const runRetryJob = async () => {
   }
 };
 
+/** Recipients counted as "students and families" by the value report. */
+const FAMILY_RECIPIENTS = Object.freeze(['Student', 'Parent']);
+
+/**
+ * Templates attributed to finance — the payment reminders and due notices.
+ * Derived from the attribution table so a new finance template is counted
+ * without a second list to keep in step.
+ */
+const FINANCE_TEMPLATES = Object.freeze(Object.keys(TEMPLATE_FEATURES)
+  .filter((template) => TEMPLATE_FEATURES[template] === 'finance'));
+
+/**
+ * "Value delivered" metrics owned by the notification foundation.
+ * Payment reminders are attributed to `finance`: they disappear from the report
+ * with the module that emits them.
+ *
+ * @param {{ campusId: string, windows: object }} params
+ * @returns {Promise<Array<{ key: string, module: string, value: number, previous: number }>>}
+ */
+async function measureValue({ campusId, windows }) {
+  const [family, reminders] = await Promise.all([
+    repo.countInboxDeliveries({ campusId, recipientModels: FAMILY_RECIPIENTS, windows }),
+    repo.countInboxDeliveries({ campusId, recipientModels: FAMILY_RECIPIENTS, templates: FINANCE_TEMPLATES, windows }),
+  ]);
+  return [
+    metric(VALUE_METRIC.FAMILY_NOTIFICATIONS, 'notification', family),
+    metric(VALUE_METRIC.PAYMENT_REMINDERS, 'finance', reminders),
+  ];
+}
+
 module.exports = {
+  measureValue,
   notify,
   deliver,
   getInbox,

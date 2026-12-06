@@ -76,6 +76,8 @@ examSubmissionSchema.index(
   { unique: true, partialFilterExpression: { isDeleted: false } }
 );
 examSubmissionSchema.index({ examSession: 1, status: 1 });
+// "Value delivered" report. Named: owned and created by scripts/prepare-institution-showcase.js.
+examSubmissionSchema.index({ schoolCampus: 1, submittedAt: 1 }, { name: 'exam_submission_campus_submitted' });
 
 const ExamSubmission = mongoose.model('ExamSubmission', examSubmissionSchema);
 module.exports = ExamSubmission;

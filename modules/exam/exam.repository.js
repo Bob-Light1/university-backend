@@ -47,6 +47,7 @@ const QuestionBank          = require('./models/question-bank.model');
 const ExamAnalyticsSnapshot = require('./models/exam.analytics-snapshot.model');
 
 const { notDeletedFilter, softDeletePatch } = require('../../shared/utils/soft-delete');
+const { countInWindows } = require('../../shared/utils/value-window');
 
 // Deletion fragments derived from each model rather than hard-coded (CLAUDE.md §5.1).
 // Every exam collection carries an uppercase `status` workflow enum that includes
@@ -752,7 +753,17 @@ const aggregateSessionGradingStats = (sessionIds) =>
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Exam sessions held to completion on a campus, by `startTime`, in each report window. */
+const countHeldSessionsInWindows = (campusId, windows) =>
+  countInWindows(ExamSession, { schoolCampus: campusId, status: 'COMPLETED', ...notDeletedFilter(ExamSession) }, 'startTime', windows);
+
+/** Exam copies submitted on a campus, by `submittedAt`, in each report window. */
+const countSubmissionsInWindows = (campusId, windows) =>
+  countInWindows(ExamSubmission, { schoolCampus: campusId, ...notDeletedFilter(ExamSubmission) }, 'submittedAt', windows);
+
 module.exports = {
+  countHeldSessionsInWindows,
+  countSubmissionsInWindows,
   // ExamSession — lectures
   findSessionByFilter,
   findSessionById,

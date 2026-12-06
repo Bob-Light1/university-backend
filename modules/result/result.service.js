@@ -20,6 +20,8 @@
 
 const mongoose = require('mongoose');
 const resultRepo = require('./result.repository');
+const { VALUE_METRIC } = require('../../shared/constants/value-metrics.constants');
+const { metric } = require('../../shared/utils/value-window');
 const { SEMESTER } = require('./models/result.model');
 
 // ── Results : compteurs ───────────────────────────────────────────────────────
@@ -285,7 +287,17 @@ const getDropoutRiskDistribution = async ({ campusId, academicYear, semester }) 
     || { studentsAssessed: 0, avgRiskScore: null, lowRisk: 0, moderateRisk: 0, highRisk: 0 };
 };
 
+/**
+ * "Value delivered" metrics owned by this module (results published).
+ * @param {{ campusId: string, windows: object }} params — windows from shared/utils/value-window
+ * @returns {Promise<Array<{ key: string, module: string, value: number, previous: number }>>}
+ */
+async function measureValue({ campusId, windows }) {
+  return [metric(VALUE_METRIC.RESULTS_PUBLISHED, 'result', await resultRepo.countPublishedInWindows(campusId, windows))];
+}
+
 module.exports = {
+  measureValue,
   countPublishedResults,
   listCampusResults,
   listStudentPublishedResults,

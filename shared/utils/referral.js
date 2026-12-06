@@ -16,6 +16,8 @@
  * landing path can change without reissuing any printed material or QR code.
  */
 
+const { toPublicUrl } = require('./public-url');
+
 const DEFAULT_PORTAL_BASE = 'http://localhost:3000';
 
 /**
@@ -30,9 +32,28 @@ const normalizeBaseUrl = (url) => String(url || '').trim().replace(/\/+$/, '');
 /**
  * Resolves the public portal base URL from the environment. PORTAL_URL is the
  * Next.js marketing portal — the single canonical pre-registration funnel.
+ *
+ * PORTAL_URL doubles as a CORS allowlist and app.js accepts a comma-separated
+ * list there (apex + www, staging…). Links use the FIRST entry: concatenating
+ * the list produced an unusable URL on every referral link and QR code.
  * @returns {string}
  */
-const getPortalBase = () => normalizeBaseUrl(process.env.PORTAL_URL || DEFAULT_PORTAL_BASE);
+const getPortalBase = () => {
+  const first = String(process.env.PORTAL_URL || '').split(',').map((entry) => entry.trim()).find(Boolean);
+  return normalizeBaseUrl(first || DEFAULT_PORTAL_BASE);
+};
+
+/**
+ * The portal base a page read by visitors may link to, or null. Same resolution
+ * as getPortalBase(), but refuses anything that is not credential-free https
+ * (loopback http is tolerated outside production), so a deployment that forgot
+ * PORTAL_URL publishes no link rather than a link to `localhost`.
+ * @returns {string|null}
+ */
+const getPublicPortalBase = () => {
+  const base = toPublicUrl(getPortalBase());
+  return base ? normalizeBaseUrl(base) : null;
+};
 
 /**
  * Builds the public short referral URL a partner shares to drive pre-registrations:
@@ -55,5 +76,6 @@ const buildReferralUrl = (code, { src } = {}) => {
 module.exports = {
   normalizeBaseUrl,
   getPortalBase,
+  getPublicPortalBase,
   buildReferralUrl,
 };

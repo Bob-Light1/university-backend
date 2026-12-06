@@ -8,6 +8,7 @@
  *     (class.controller, teacher.attendance.controller).
  *   - countTeachersOnCampus          : bulk campus guard (gaet).
  *   - countActiveTeachers            : dashboard stats (campus, staff.readonly).
+ *   - countTeachersByStatus          : exact-status count, campus or institution (campus showcase).
  *   - listTeachersForStaff           : staff portal listing (staff.readonly).
  *   - listTeachersForCampusDashboard : campus dashboard listing (campus.controller).
  *   - getTeacherForPayslip           : payslip generation (document.template).
@@ -28,6 +29,8 @@
 
 const mongoose = require('mongoose');
 const teacherRepo = require('./teacher.repository');
+const { VALUE_METRIC } = require('../../shared/constants/value-metrics.constants');
+const { metric } = require('../../shared/utils/value-window');
 
 /**
  * Check if a teacher belongs to a specific campus
@@ -72,6 +75,16 @@ const countTeachersOnCampus = (teacherIds, campusId) =>
  */
 const countActiveTeachers = (campusId, opts) =>
   teacherRepo.countActiveTeachers(campusId, opts);
+
+/**
+ * Teachers in an exact status, campus-scoped or institution-wide (no campusId).
+ * @param {{ status: string, campusId?: string|ObjectId }} params
+ * @returns {Promise<number>}
+ */
+const countTeachersByStatus = ({ status, campusId } = {}) => {
+  if (!status) throw new Error('countTeachersByStatus requires an explicit status.');
+  return teacherRepo.countTeachersByStatus({ status, campusId });
+};
 
 /**
  * Compte les teachers non archivés rattachés à un département (garde
@@ -270,10 +283,21 @@ const upsertTeacherScheduleByReference = (reference, fields) =>
 const updateTeacherScheduleByReference = (reference, fields) =>
   teacherRepo.updateTeacherScheduleByReference(reference, fields);
 
+/**
+ * "Value delivered" metrics owned by this module (teacher attendance records).
+ * @param {{ campusId: string, windows: object }} params — windows from shared/utils/value-window
+ * @returns {Promise<Array<{ key: string, module: string, value: number, previous: number }>>}
+ */
+async function measureValue({ campusId, windows }) {
+  return [metric(VALUE_METRIC.TEACHER_ATTENDANCE, 'teacher', await teacherRepo.countAttendanceInWindows(campusId, windows))];
+}
+
 module.exports = {
+  measureValue,
   validateTeacherBelongsToCampus,
   countTeachersOnCampus,
   countActiveTeachers,
+  countTeachersByStatus,
   countActiveInDepartment,
   listTeachersForStaff,
   listTeachersForCampusDashboard,

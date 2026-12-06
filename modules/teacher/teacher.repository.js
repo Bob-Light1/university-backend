@@ -29,6 +29,7 @@
 const Teacher           = require('./models/teacher.model');
 const TeacherSchedule   = require('./models/teacher.schedule.model');
 const TeacherAttendance = require('./models/teacher.attend.model');
+const { countInWindows } = require('../../shared/utils/value-window');
 
 const SAFE_STAFF = '-password -__v -contractSnapshot';
 
@@ -51,6 +52,14 @@ const countActiveTeachers = (campusId, { createdSince } = {}) =>
     status:       { $ne: 'archived' },
     ...(createdSince ? { createdAt: { $gte: createdSince } } : {}),
   });
+
+/**
+ * Counts teachers in an exact status, on one campus or across the institution
+ * when no campus is given (public showcase figures).
+ * @param {{ status: string, campusId?: string|ObjectId }} params
+ */
+const countTeachersByStatus = ({ status, campusId }) =>
+  Teacher.countDocuments({ status, ...(campusId ? { schoolCampus: campusId } : {}) });
 
 /** Counts the non-archived teachers of a department (archival guard). */
 const countActiveInDepartment = (departmentId) =>
@@ -507,11 +516,20 @@ const findRecordedScheduleIds = ({ teacher, scheduleIds, dayStart, dayEnd }) =>
     attendanceDate: { $gte: dayStart, $lte: dayEnd },
   }).select('schedule').lean();
 
+/**
+ * Teacher attendance records taken on a campus in each report window
+ * (`attendanceDate`). Attendance carries no deletion marker (§5.1).
+ */
+const countAttendanceInWindows = (campusId, windows) =>
+  countInWindows(TeacherAttendance, { schoolCampus: campusId }, 'attendanceDate', windows);
+
 module.exports = {
+  countAttendanceInWindows,
   // Teacher — refs & lectures
   getTeacherCampusRef,
   countTeachersByIdsOnCampus,
   countActiveTeachers,
+  countTeachersByStatus,
   countActiveInDepartment,
   getTeacherForPayslip,
   findActiveTeacherRef,

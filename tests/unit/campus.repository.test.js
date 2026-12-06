@@ -71,6 +71,22 @@ describe('controller', () => {
     expect(projection).toContain('campus_name');
   });
 
+  test('paginate: publicView searches the name only and forces active campuses', async () => {
+    await repo.paginate({ status: 'archived', search: 'a@', skip: 0, limit: 50, publicView: true });
+    const filter = Campus.find.mock.calls[0][0];
+    expect(filter.status).toBe('active');
+    expect(filter.$or.map((clause) => Object.keys(clause)[0])).toEqual(['campus_name']);
+    expect(Campus.countDocuments.mock.calls[0][0]).toBe(filter);
+  });
+
+  test('paginate: publicView does not project the manager name', async () => {
+    const q = Campus.find();
+    Campus.find.mockClear();
+    Campus.find.mockReturnValueOnce(q);
+    await repo.paginate({ skip: 0, limit: 50, publicView: true });
+    expect(q.select.mock.calls[0][0].split(/\s+/)).not.toContain('manager_name');
+  });
+
   test('touchLastLogin : updateOne $set lastLogin', async () => {
     await repo.touchLastLogin('c1');
     const [filter, update] = Campus.updateOne.mock.calls[0];

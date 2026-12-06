@@ -81,6 +81,9 @@ notificationSchema.index({ recipientId: 1, channel: 1, readAt: 1, createdAt: -1 
 // Retry worker: external sends to replay.
 notificationSchema.index({ status: 1, channel: 1, attempts: 1 });
 notificationSchema.index({ 'whatsapp.messageId': 1 }, { sparse: true });
+// "Value delivered" report: a campus's in-app deliveries over a period.
+// Named: owned and created by scripts/prepare-institution-showcase.js.
+notificationSchema.index({ schoolCampus: 1, channel: 1, createdAt: 1 }, { name: 'notification_campus_channel_created' });
 
 notificationSchema.statics.CHANNELS         = CHANNELS;
 notificationSchema.statics.STATUSES         = STATUSES;

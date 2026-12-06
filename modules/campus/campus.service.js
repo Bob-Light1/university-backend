@@ -24,6 +24,9 @@
  *   - lockAdmissionCampus      : transactional capacity serialization (admission/student).
  *   - getAdmissionConfig       : campus dossier requirement categories.
  *   - setAdmissionConfig       : update requirement categories for future submissions.
+ *   - getShowcaseConfig        : institution showcase configuration in force (admin).
+ *   - updateShowcaseConfig     : audited ADMIN change of the showcase (admin).
+ *   - previewShowcase          : public payload with a draft applied, nothing stored (admin).
  *
  * NB: consumers require this facade via LAZY require
  * (`require('../../campus').service` at call time) because the campus module is a hub
@@ -32,6 +35,7 @@
  */
 
 const campusRepo = require('./campus.repository');
+const showcaseService = require('./showcase.service');
 
 // All persistence goes through campus.repository (step 0 pre-Postgres).
 const getCampusName             = (campusId) => campusRepo.getCampusName(campusId);
@@ -80,4 +84,7 @@ module.exports = {
   getActiveCampusBySlug,
   getActiveCampusById,
   listActivePublicCampuses,
+  getShowcaseConfig:    () => showcaseService.getShowcaseConfig(),
+  updateShowcaseConfig: (patch, user) => showcaseService.updateShowcaseConfig(patch, user),
+  previewShowcase:      (patch, locale) => showcaseService.previewShowcase(patch, locale),
 };

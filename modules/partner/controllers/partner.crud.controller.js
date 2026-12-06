@@ -35,13 +35,12 @@ const {
   sendNotFound,
   sendForbidden,
 } = require('../../../shared/utils/response-helpers');
-const { isValidObjectId } = require('../../../shared/utils/validation-helpers');
+const { isValidObjectId, isGlobalRole } = require('../../../shared/utils/validation-helpers');
 const { csvField } = require('../../../shared/utils/csv');
 const { buildReferralUrl } = require('../../../shared/utils/referral');
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
 
-const isGlobalRole = (role) => role === 'ADMIN' || role === 'DIRECTOR';
 
 const buildCampusFilter = (req) => {
   if (isGlobalRole(req.user.role)) return {};

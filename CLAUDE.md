@@ -76,13 +76,25 @@ Admission orchestration is exposed by `partner.service.admission` and
 normalization/storage by the document facade. See the
 [admission contract](docs/architecture/features/online-admission.md).
 
+The institution showcase (public home) is owned by `campus`: its facade exposes
+`getShowcaseConfig` / `updateShowcaseConfig` / `previewShowcase` for the ADMIN routes,
+and the "value delivered" report reads each source module's `measureValue()` through
+its facade (ten modules). See [INSTITUTION_SHOWCASE.md](docs/architecture/INSTITUTION_SHOWCASE.md).
+
 WhatsApp delivery is exposed through `notification.service.whatsapp`; explicit
 phone-bound consent is owned by `settings.service.whatsappConsent`. Operational
 monthly `WhatsAppUsage` records belong to notification and use `schoolCampus`.
 The [WhatsApp contract](docs/architecture/features/whatsapp-business.md) owns the
 four emitter families, quotas, signed callbacks and real activation procedure.
 
-Modules: `admin · campus · student · teacher · parent · mentor · staff · class · level · subject · department · course · result · document · exam · academic-print · partner · announcement · gaet · settings · notification · finance · public-portal · account · ai`.
+The internal `audit` facade exposes source declaration, retry-stable operation/mutation
+handles and session-required projected appends. Its `AuditEvent` model refuses updates,
+replacements, deletions and aggregation writes; campus and deletable source relations
+retain it. `scripts/prepare-audit-journal.js` inspects indexes by default and adds missing
+indexes only with `--apply`. Business emitters, eligibility preparation and consultation
+are still pending; see the [implementation checkpoint](docs/architecture/features/cross-module-audit.md#storagewriter-checkpoint--2026-11-12).
+
+Modules: `admin · campus · student · teacher · parent · mentor · staff · class · level · subject · department · course · result · document · exam · academic-print · partner · announcement · gaet · settings · notification · finance · public-portal · account · ai · audit`.
 
 ---
 
@@ -151,12 +163,14 @@ Response shape: `{ success, message, data, meta }`.
   document routes through `enforceCampusAccess` (`document.campus.middleware.js`, §2) — never by
   `buildCampusFilter()`. `campus.model.js` shows the split in one file: `canAddStudent()` counts
   on `schoolCampus`, `canAddDocumentStorage()` counts on `campusId`, and both are correct.
-- Truly global collections: **six**, and `Course` is only the best known of them. Measured against
+- Truly global collections: **seven**, and `Course` is only the best known of them. Measured against
   the loaded schemas, these carry **no campus path of any name**: `Course`, `Level`,
   `ExpenseCategory` (the finance lookup table — its CRUD is therefore platform-wide for a
   `CAMPUS_MANAGER`, and its "used by N expense(s)" refusal quotes a count taken across every
-  campus), plus `Admin`, `Campus` and `Counter`, which are structurally not scoped — two are the
-  tenant boundary and its counter, the third is a global actor. **`StaffRole` is scoped on a third
+  campus), `InstitutionShowcase` (the deployment's public home configuration, a singleton —
+  [INSTITUTION_SHOWCASE.md](docs/architecture/INSTITUTION_SHOWCASE.md)), plus `Admin`, `Campus`
+  and `Counter`, which are structurally not scoped — two are the tenant boundary and its counter,
+  the third is a global actor. **`StaffRole` is scoped on a third
   path name**, `campus` — a grep for `schoolCampus|campusId` reports it as global and it is not.
   `hard-delete.registry.js:419,433` already declared `campusPath: null` for two entries citing this
   line when it named one; corrected 2026-08-26 while authoring course lesson 15.1 (§12.1: the map is
@@ -275,6 +289,19 @@ Plus four structural rules:
 - a dedicated rate limiter (10/h per IP, own store prefix — do **not** reuse `strictLimiter`, its 3/h budget is shared with GAET/admin/partner). It lives in `hard-delete.limiter.js`, **not** in the router, and is mounted on the danger-zone route **and on every compatibility alias**: they all reach the same `execute()` and the same password control, so a limiter on the router alone is one that changing URL bypasses. `deletionLimiter` for the dedicated `/permanent` routes, `hardDeleteFlagLimiter` for the `?hard=true` routes (it meters only the permanent form — metering archives on the deletion budget would let ordinary archiving exhaust it).
 
 Every attempt is audited, not just the successful ones: a wrong password, a mismatched phrase, a forged or expired ticket and an aborted transaction all write a `DeletionAudit` row (`outcome: 'failed'`), alongside `'blocked'` and `'completed'`.
+
+Existing audit sources also include `DocumentAudit`, the embedded result correction
+`auditLog`, and partner lead status history. They do not yet constitute the shared
+post-publication journal planned in roadmap phase 1-B row 8. The deletion ledger
+currently enriches `filesRemoved` after external storage cleanup through
+`DeletionAudit.updateOne()`; its append-only description does not mean that all
+updates are blocked. Both schemas install the shared
+`shared/lib/protect-audit-deletions.js` plugin before compilation: it refuses query
+and instance deletion, plus entire bulk batches containing a deletion. On the
+pre-patch Mongoose 8.24.4, an instance deletion already reached the query guard;
+bulk deletion bypassed individual operation hooks and required its own guard.
+The [row-8 note](docs/architecture/features/cross-module-audit.md) records the
+permanent-retention decision and remaining shared-journal work.
 
 The audit write is never allowed to be what fails. Every DeletionAudit payload is built by one `buildAuditPayload()` in the service — so a field cannot be present on the success row and missing on the refusal row — and its free-text fields are **truncated** to `AUDIT_FIELD_LIMITS` (the same constants the schema declares) instead of being handed to Mongoose to reject. A rejected write does not degrade gracefully: on the success path the row is created *inside* the transaction, so it aborts the deletion and makes the entity permanently undeletable; on the refusal path the row is simply lost. `Blocked by: …` over the `campus` entry's thirty-odd BLOCK relations overruns `failureReason` on its own — that is a live case, not a defensive one.
 
@@ -406,6 +433,11 @@ to close it.
   cannot see this: assert it with an `Origin` header, as `tests/integration/finance.receipt.test.js`
   does. Adding a route that streams a file means checking this list, not only the route.
 - `campusId` never from `req.body` for scoped roles.
+- `PUT /api/campus/:id` goes through a **role-aware allowlist** (`campus/validations/campus-update.schema.js`):
+  unknown key → 400, key not allowed for the role → 403. A campus manager edits contact and
+  location only — never `entitlement`, `status`, `campusSlug`, `commissionConfig` or `campus_name`;
+  the offer, commission, admission and i18n settings each have their own route. Anonymous
+  `GET /api/campus/all` searches `campus_name` only, lists active campuses only, no manager name.
 - Passwords: bcrypt rounds = 12. Access JWTs use HS256 and issuer pinning, `{ id, role, campusId?, sid }`, and a 15-minute expiry. Live sessions and current account snapshots are mandatory; seven-day refresh credentials rotate in HttpOnly cookies. Five failed password checks lock the model/account for 15 minutes.
 - Append-only audit log entry on every post-publication mutation.
 
@@ -453,6 +485,31 @@ totals or diagnosing stale exceptions. Its eight failure regressions were observ
 red before correction on 2026-10-29. A failed network request must never cause an
 exception to be removed or establish a clean dependency audit.
 
+The 2026-11-11 audit-retention prerequisite updates Mongoose 8.24.4 to 8.24.7
+and its required mquery 5.0.0 to 5.0.1, without a driver or major-version change.
+Six isolated real-library regressions cover connection-configured filter
+sanitization, discriminator casting, inherited-property writes and virtual paths;
+the owned MongoDB retention journey also exercises actual connection-option
+sanitization. All six fail on 8.24.4 and pass on 8.24.7. The dependency gate's
+three existing exceptions are unchanged. [Evidence and upstream references](docs/architecture/features/cross-module-audit.md).
+
+The 2026-12-05 dependency pass clears eight advisories published after the last
+green gate, each with a patch release inside the existing major line:
+Mongoose 8.24.7 → 8.24.12 (GHSA-25v4-hrwm-qj9f `sanitizeFilter` internal
+operators, GHSA-xfcm-rmv3-crmq `sanitizeProjection` bypasses; mquery and the
+driver unchanged), `basic-ftp` 6.2.1 → 6.2.6 through the override below
+(GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr), `ws` 8.21.3 → 8.23.1 under
+`puppeteer-core` (GHSA-37g9-w4hg-h9qr, unbounded automatic pongs) and
+`cross-spawn` 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+GHSA-w3gc-668g-rf8f). Production enables neither Mongoose sanitize option today
+(express-mongo-sanitize strips `$` keys first); the regressions pin them anyway.
+Real-library regressions, all seen red on the old versions:
+`mongoose-dependency.test.js` (3 new), `ws-dependency.test.js` (a loopback peer
+floods pings and stops reading; the patched client must drop it) and the existing
+`ftp-dependency.test.js` (3). `cross-spawn` is Windows-only and reached only by
+eslint/jest, so no Linux run can observe the defect: the gate itself is its check.
+No exception was added; the three named ones are unchanged.
+
 **`package.json` carries six `overrides`, all load-bearing** — none is cosmetic:
 - `proxy-addr: ^2.0.8` — patches GHSA-jqcg-44mw-7w3h in Express proxy trust; preserves normal loopback trust and rejects spoofing through incorrectly mapped IPv6 subnets.
 - `source-map-js: ^1.2.2` — patches GHSA-68fv-2mgg-jv7q on the sanitize-html/PostCSS path.
@@ -468,8 +525,8 @@ exception to be removed or establish a clean dependency audit.
   `peerDependencies` still pin `cloudinary@^1.21.0`, the vulnerable line. It touches exactly two
   methods (`uploader.upload_stream`, `uploader.destroy`), both unchanged in v2. **Without this
   override a clean `npm install` stops on `ERESOLVE`.**
-- `get-uri → basic-ftp: ^6.2.1` — fixes GHSA-c475-qrg2-pj4r in the transitive
-  Puppeteer proxy chain. Node 20/CommonJS remain supported. The real loopback
+- `get-uri → basic-ftp: ^6.2.4` — fixes GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r and
+  GHSA-r4jh-29pc-gfqr in the transitive Puppeteer proxy chain. Node 20/CommonJS remain supported. The real loopback
   `tests/integration/ftp-dependency.test.js` covers get-uri's listing-metadata
   fallback and download; no new advisory exception is added.
 
@@ -527,6 +584,9 @@ SIGTERM cleanup. The production startup command is unaffected.
 /api/partners/leads/:id/dossier  (management metadata, files, access rotation/revocation)
 /api/public/admission  (private candidate dossier/files/submit, uniform request-access)
 /api/danger-zone  (harmonized permanent deletion — see §5.2)
+/api/campus/showcase  (public GET: institution showcase payload, own limiter, HTTP-cacheable)
+/api/campus/:campusId/value  (GET "value delivered" report; ADMIN/DIRECTOR any, manager own)
+/api/admin/showcase  (ADMIN: GET config + revision, PATCH audited; POST /preview stores nothing)
 /api/ai  (Phase 3 gateway — inert without AI_SERVICE_URL)
 /internal/ai  (S2S read API for ai-service — never published by the reverse proxy)
 /api/schedules/student  /api/schedules/teacher
@@ -539,14 +599,28 @@ SIGTERM cleanup. The production startup command is unaffected.
 
 ## Deployment product presentation
 
-The ERP product home is separate from applicant intake. Configuration and verification
-are documented in [product-home-and-branding.md](docs/architecture/features/product-home-and-branding.md).
+The ERP home page presents the **client establishment**, not the product: the
+[institution showcase](docs/architecture/INSTITUTION_SHOWCASE.md) (modes `full` /
+`institution` / `login`, ADMIN-only, audited, fail-closed to sign-in only). Its rules
+supersede [product-home-and-branding.md](docs/architecture/features/product-home-and-branding.md)
+for `/`; that note still owns deployment branding elsewhere. Applicant intake stays in
+the portal. `BRAND_NAME` names the establishment; the first `PORTAL_URL` value (HTTPS
+outside loopback) builds the campus enrollment links.
 `shared/configs/brand.config.js` resolves `PRODUCT_BRAND_NAME` (default Wewigo) for
 software metadata and preserves `BRAND_NAME` / `NEXT_PUBLIC_BRAND_NAME` for existing
 institutional notifications. Sender addresses remain explicit configuration.
 No API, persistence, scope or entitlement contract is added by this presentation work.
 
 ## 10. Special modules
+
+**Cross-module audit, in progress (phase 1-B row 8)** — the
+[v1 contract](docs/architecture/features/cross-module-audit.md) and
+[inspected writer inventory](docs/architecture/features/cross-module-audit-inventory.md)
+cover post-publication/effective-business mutations, permanent retention and
+management consultation. Existing audit deletion guards and the internal shared
+`audit` storage/writer are implemented. Production emitters, eligibility preparation,
+routes and ERP screen remain pending. Do not infer runtime unified-journal coverage
+from this foundation or the existing document/deletion ledgers and embedded histories.
 
 **Account sessions** (`/api/account/session`) — revocable short access tokens and rotating refresh cookies for all nine roles. `AuthSession` / `LoginState` are nullable `schoolCampus` operational records; no business soft-delete convention. Account/campus danger-zone cascades cover both. Expiry and account changes are enforced synchronously, independent of TTL cleanup. The expand-only `scripts/prepare-auth-sessions.js` prepares collections and indexes (`--apply`, dry-run by default); existing accounts need no rewrite. Release requires a fresh login for old tokens. See [contract and evidence](docs/architecture/features/auth-session-hardening.md). No new cron or entitlement key.
 
@@ -624,6 +698,19 @@ The former AI-only GET/PUT endpoint and writable `features` / `aiEntitlement`
 schema paths are retired. Explicit raw compatibility reads and historical
 `aiEntitlementAudit` remain; the unified admin response merges both ledgers,
 newest first (latest 20). See `docs/architecture/features/entitlement-legacy-retirement.md`.
+
+**Institution showcase & value delivered** (`campus`, `/api/campus/showcase`,
+`/api/admin/showcase`, `/api/campus/:campusId/value`) — the public home of the
+deployment and the measured report shown to directors and campus managers.
+`InstitutionShowcase` is a global singleton with no deletion marker; PATCH quotes a
+`revision` (409 when stale) and appends a `GLOBAL` `AuditEvent` in the same transaction,
+texts `REDACTED`. Public payload: same for every visitor of a locale, process cache 5 min,
+degraded payloads 15 s and `no-store`; figures opt-in, institution-wide, floored,
+suppressed below 50 / 50 / 2. Value metrics: seventeen keys from ten `measureValue()`
+facades, rolling UTC windows against the previous one, `hidden` modules omitted.
+`scripts/prepare-institution-showcase.js` prepares the singleton and five read indexes
+(dry run by default, `--apply`). No cron, no new entitlement key.
+[Contract and evidence](docs/architecture/INSTITUTION_SHOWCASE.md).
 
 **Locale** — `shared/middleware/locale.middleware.js` applied globally.
 

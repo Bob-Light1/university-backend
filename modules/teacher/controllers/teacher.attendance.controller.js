@@ -25,12 +25,12 @@ const {
 
 const {
   isValidObjectId,
+  isGlobalRole,
 } = require('../../../shared/utils/validation-helpers');
 const { validateTeacherBelongsToCampus } = require('../teacher.service');
 
 // ─── HELPERS ────────────────────────────────────────────────────────────────
 
-const isGlobalRole = (role) => role === 'ADMIN' || role === 'DIRECTOR';
 
 const buildCampusFilter = (req) => {
   if (isGlobalRole(req.user.role)) return {};

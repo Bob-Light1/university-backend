@@ -34,6 +34,8 @@ const Partner           = require('./models/partner.model');
 const PartnerLead       = require('./models/partner.lead.model');
 const PartnerCommission = require('./models/partner.commission.model');
 const PartnerApplication = require('./models/partner.application.model');
+const { countInWindows, inWindow } = require('../../shared/utils/value-window');
+const { LEAD_STATUS } = require('../../shared/constants/admission.constants');
 
 // "Safe" projection of a partner exposed to the front-end (no secret).
 const SAFE = '-password -__v';
@@ -482,7 +484,31 @@ const deleteApplicationScoped = async (id, campusFilter) => {
   return doc != null;
 };
 
+/**
+ * Leads received on a campus in each report window. Honeypot submissions are
+ * bots, not candidates, and are excluded like everywhere else in this module.
+ */
+const countLeadsInWindows = (campusId, windows) =>
+  countInWindows(PartnerLead, { schoolCampus: campusId, honeypotTripped: false }, 'createdAt', windows);
+
+/**
+ * Leads whose ENROLLED transition happened in each report window. ENROLLED is
+ * terminal, so the current status narrows the scan before the history is read.
+ */
+const countEnrollmentsInWindows = async (campusId, windows) => {
+  const [value, previous] = await Promise.all([windows.current, windows.previous].map((window) =>
+    PartnerLead.countDocuments({
+      schoolCampus: campusId,
+      honeypotTripped: false,
+      status: LEAD_STATUS.ENROLLED,
+      statusHistory: { $elemMatch: { status: LEAD_STATUS.ENROLLED, changedAt: inWindow(window) } },
+    })));
+  return { value, previous };
+};
+
 module.exports = {
+  countLeadsInWindows,
+  countEnrollmentsInWindows,
   // partner — public resolution
   findActivePartnerByCode,
   findActivePartnerByCodeForResolve,

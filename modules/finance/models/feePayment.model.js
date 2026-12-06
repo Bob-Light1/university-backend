@@ -82,4 +82,7 @@ const feePaymentSchema = new mongoose.Schema(
 // A student's ledger sorted by date.
 feePaymentSchema.index({ student: 1, paidAt: -1 });
 
+// "Value delivered" report. Named: owned and created by scripts/prepare-institution-showcase.js.
+feePaymentSchema.index({ schoolCampus: 1, paidAt: 1 }, { name: 'fee_payment_campus_paid' });
+
 module.exports = mongoose.model('FeePayment', feePaymentSchema);

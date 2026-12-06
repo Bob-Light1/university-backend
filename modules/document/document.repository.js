@@ -42,6 +42,7 @@ const DocumentVersion  = require('./models/document.version.model');
 const DocumentAudit    = require('./models/document.audit.model');
 const DocumentTemplate = require('./models/document.template.model');
 const DocumentShare    = require('./models/document.share.model');
+const { countInWindows } = require('../../shared/utils/value-window');
 
 // Heavy fields omitted from list views (rich body + raw HTML).
 const LIST_SELECT = '-body -rawHtml';
@@ -380,7 +381,16 @@ const revokeShare = (filter, payload) =>
 const listShares = (filter) =>
   DocumentShare.find(filter).select('-tokenHash').sort({ createdAt: -1 }).lean();
 
+/**
+ * GED audit entries of the given actions on a campus in each report window.
+ * DocumentAudit belongs to the `campusId` family (CLAUDE.md §5) and is
+ * append-only: no deletion marker.
+ */
+const countAuditActionsInWindows = (campusId, actions, windows) =>
+  countInWindows(DocumentAudit, { campusId, action: { $in: actions } }, 'performedAt', windows);
+
 module.exports = {
+  countAuditActionsInWindows,
   // Transactions
   startSession,
   // Document — creation

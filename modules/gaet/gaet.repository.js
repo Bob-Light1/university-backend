@@ -13,10 +13,34 @@
  * passed as a parameter.
  */
 
+const mongoose = require('mongoose');
 const GaetConstraint = require('./gaet-constraint.model');
+const { inWindow } = require('../../shared/utils/value-window');
 const { GAET_STATUS } = GaetConstraint;
 
 // ── Reads ────────────────────────────────────────────────────────────────────
+
+/**
+ * Timetables published on a campus in each report window, and the sessions they
+ * placed. `publishedAt` is unset on unpublish, so a withdrawn timetable is not
+ * counted. GaetConstraint carries no deletion marker (CLAUDE.md §5.1).
+ *
+ * @returns {Promise<{ timetables: { value: number, previous: number }, sessions: { value: number, previous: number } }>}
+ */
+const measurePublishedInWindows = async (campusId, windows) => {
+  const schoolCampus = new mongoose.Types.ObjectId(String(campusId));
+  const [current, previous] = await Promise.all([windows.current, windows.previous].map(async (window) => {
+    const [row] = await GaetConstraint.aggregate([
+      { $match: { schoolCampus, publishedAt: inWindow(window) } },
+      { $group: { _id: null, timetables: { $sum: 1 }, sessions: { $sum: { $size: { $ifNull: ['$generatedSessions', []] } } } } },
+    ]);
+    return row || { timetables: 0, sessions: 0 };
+  }));
+  return {
+    timetables: { value: current.timetables, previous: previous.timetables },
+    sessions: { value: current.sessions, previous: previous.sessions },
+  };
+};
 
 /** Constraints of a campus (without the generated sessions — list views). */
 const listForCampus = (query) =>
@@ -176,6 +200,7 @@ const recoverZombies = async (thresholdMs) => {
 };
 
 module.exports = {
+  measurePublishedInWindows,
   listForCampus,
   findStatusView,
   findPreviewView,

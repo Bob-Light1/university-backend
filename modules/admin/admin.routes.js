@@ -17,6 +17,9 @@
  *  GET    /api/admin/entitlement/overview        → getEntitlementOverview   (ADMIN | DIRECTOR)
  *  GET    /api/admin/campuses/:id/entitlement    → getCampusEntitlement      (ADMIN | DIRECTOR)
  *  PATCH  /api/admin/campuses/:id/entitlement    → updateCampusEntitlement   (ADMIN | DIRECTOR)
+ *  GET    /api/admin/showcase                    → getShowcase               (ADMIN only)
+ *  PATCH  /api/admin/showcase                    → updateShowcase            (ADMIN only)
+ *  POST   /api/admin/showcase/preview            → previewShowcase           (ADMIN only)
  */
 
 const express = require('express');
@@ -39,6 +42,8 @@ const {
   updateCampusEntitlement,
   getEntitlementOverview,
 } = require('./controllers/admin.entitlement.controller');
+
+const { getShowcase, updateShowcase, previewShowcase } = require('./controllers/admin.showcase.controller');
 
 const { authenticate, authorize } = require('../../shared/middleware/auth');
 
@@ -189,6 +194,46 @@ router.patch(
   authenticate,
   authorize(['ADMIN', 'DIRECTOR']),
   updateCampusEntitlement,
+);
+
+/**
+ * GET /api/admin/showcase
+ * The institution showcase configuration (public home) and its revision.
+ * ADMIN only: the establishment requests a change, the platform operator
+ * applies it. Declared before every `/:id` route (CLAUDE.md §7).
+ */
+router.get(
+  '/showcase',
+  authenticate,
+  authorize(['ADMIN']),
+  apiLimiter,
+  getShowcase,
+);
+
+/**
+ * PATCH /api/admin/showcase
+ * Body: { revision, mode?, sections?, figureKeys?, defaultLocale?, copy? }.
+ * 400 on an unknown or invalid setting, 409 on a stale revision. Audited.
+ */
+router.patch(
+  '/showcase',
+  authenticate,
+  authorize(['ADMIN']),
+  updateShowcase,
+);
+
+/**
+ * POST /api/admin/showcase/preview?locale=
+ * Body: same as PATCH. Answers the public payload with the draft applied;
+ * writes nothing. Each call runs the uncached build (campus list, portal
+ * states, optional counts), hence apiLimiter on top of the global one.
+ */
+router.post(
+  '/showcase/preview',
+  authenticate,
+  authorize(['ADMIN']),
+  apiLimiter,
+  previewShowcase,
 );
 
 /**
