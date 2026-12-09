@@ -4,6 +4,10 @@ Status: implemented and committed on branch `feat/institution-showcase` (backend
 not pushed or released. Audits: §10; pre-existing defects: §14; status: §15. Approved by the owner on 2026-12-04.
 Supersedes [product-home-and-branding.md](features/product-home-and-branding.md)
 for the ERP home page; its deployment-brand rules still apply elsewhere.
+The **visual presentation** of S1 and of the public sign-in pages (3D hero, motion,
+fonts, performance budget) is owned by
+[public-entry-redesign.md](features/public-entry-redesign.md) since 2026-12-09; the
+modes, sections, figure thresholds, truth and fail-closed rules below are unchanged.
 
 ## 1. Problem and scope
 
