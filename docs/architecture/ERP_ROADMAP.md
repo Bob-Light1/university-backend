@@ -103,6 +103,16 @@ fichier fait foi ; la vue rendue est un instantané daté, jamais l'inverse.
 
 ## §0 — Tableau de bord des phases
 
+2026-12-09 public entry redesign (owner-approved presentation work, outside the
+phase order): the ERP home gains a WebGL "Constellation" hero behind a capability
+gate (one body per real campus, static SVG poster otherwise), redesigned sections
+and a mobile sticky call to action; the sign-in and activation pages share one
+shell; the portal landing gains an SVG "Horizon" hero with the real next-batch
+date. Truth rules unchanged, no API change. Measured with a new performance
+harness: mobile home LCP 6.3 → 5.6 s, desktop home CLS 0.205 → 0.003; mobile home
+total blocking time +280 ms remains open. [Scope, evidence and open items](features/public-entry-redesign.md).
+Committed on 2026-12-09, not pushed or released; no phase, tier or price changes.
+
 2026-12-04 institution showcase (owner-approved presentation work, outside the
 phase order): the ERP home now presents the client establishment, with ADMIN-only,
 audited modes `full` / `institution` / `login`. Every role dashboard gains a
@@ -359,6 +369,17 @@ campus** de la phase 2. Un défaut d'isolation entre établissements est le seul
 bug de ce projet capable de coûter le produit entier.
 
 ---
+
+### Approved presentation work — 2026-12-09
+
+`IMPLEMENTED — COMMITTED, NOT RELEASED`: [Public entry redesign](features/public-entry-redesign.md),
+B2 + B4 (no API, scope or entitlement change; B1 documentation only). Owns the visual
+presentation of the ERP home, sign-in and activation pages and the portal landing;
+the showcase contract of 2026-12-04 is unchanged. New frontend dependencies: `three`
+(lazy, behind the gate), Inter and IBM Plex Sans Arabic (Fontsource, `font-display: optional`).
+Open: mobile home total blocking time +280 ms against the previous page under CPU × 4
+(owner trade-off), native-speaker review of the rewritten copy, three pre-existing portal
+`cross-spawn` advisories (dev path), seven backend advisories published after the 2026-12-05 pass.
 
 ### Approved presentation work — 2026-12-04
 

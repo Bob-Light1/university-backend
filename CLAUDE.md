@@ -611,6 +611,13 @@ software metadata and preserves `BRAND_NAME` / `NEXT_PUBLIC_BRAND_NAME` for exis
 institutional notifications. Sender addresses remain explicit configuration.
 No API, persistence, scope or entitlement contract is added by this presentation work.
 
+The **look** of the home, sign-in and activation pages and of the portal landing is
+owned by [public-entry-redesign.md](docs/architecture/features/public-entry-redesign.md):
+WebGL hero behind a capability gate over an SVG poster (`data-hero-3d`), a pause
+control for every looping animation (WCAG 2.2.2), `font-display: optional` web fonts,
+and a measured budget (`frontend/scripts/home-perf-qa.cjs` against the previous build:
+LCP always text, CLS ≤ 0.1, mobile LCP/TBT within tolerance — mobile home TBT is open).
+
 ## 10. Special modules
 
 **Cross-module audit, in progress (phase 1-B row 8)** — the
