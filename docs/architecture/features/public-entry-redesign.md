@@ -1,6 +1,7 @@
 # Public entry redesign — immersive home, sign-in and portal landing
 
-> Status: **IMPLEMENTED — COMMITTED, NOT RELEASED** (owner-approved 2026-12-09).
+> Status: **IMPLEMENTED — MERGED AND PUSHED, NOT RELEASED** (owner-approved
+> 2026-12-09; merged into `main` of the three repositories on 2026-12-10).
 > Presentation work across B2 (ERP frontend) and B4 (public portal). No API,
 > persistence, scope or entitlement contract changes. Open items: §12.
 
@@ -159,20 +160,24 @@ preferences, `public/icon-192.png`, `src/lib/brand.ts` exports.
 
 ## 10. Evidence
 
-**Harnesses** (2026-12-09, final build):
+**Harnesses** (2026-12-09 on the feature branches; the three ERP browser
+harnesses and `test:visual` rerun on 2026-12-10 against the merged frontend
+`main`, which adds `chore/frontend-lint`, `fix/announcement-edit-label` and the
+dependency patches. `home-perf-qa`, `test:showcase`, `test:portal` and the portal
+checks were not rerun: the portal merge changes its handoff note only):
 
 | Check | Result |
 |---|---|
-| Frontend `home-motion-qa` (role tabs, admin shortcut, touch, responsive, RTL, keyboard, reduced motion, WebGL hero, figures, sticky bar) | PASS |
-| Frontend `public-entry-qa` (10 locales × home, seven roles/forms, light/dark, responsive/RTL) | PASS, 1370 assertions |
-| Frontend `home-contact-theme-qa` (contact, theme, persistence, system preference, keyboard, FR/AR, five widths) | PASS |
-| Frontend `home-perf-qa` against the pre-redesign build | Every criterion green except mobile `/` TBT (§12) |
+| Frontend `home-motion-qa` (role tabs, admin shortcut, touch, responsive, RTL, keyboard, reduced motion, WebGL hero, figures, sticky bar) | PASS (branch and merged `main`) |
+| Frontend `public-entry-qa` (10 locales × home, seven roles/forms, light/dark, responsive/RTL) | PASS, 1370 assertions (branch and merged `main`) |
+| Frontend `home-contact-theme-qa` (contact, theme, persistence, system preference, keyboard, FR/AR, five widths) | PASS (branch and merged `main`) |
+| Frontend `home-perf-qa` against the pre-redesign build | Every criterion green except mobile `/` TBT (§12); branch build |
 | Backend `test:showcase` | 15 / 15 |
-| Backend `test:visual` (final frontend build) | 290 / 294. Every home, sign-in, activation, brand and showcase-admin check passes. The four misses are the announcement act's Edit step in both roles and themes: the pre-existing missing accessible name of `INSTITUTION_SHOWCASE.md` §14, fixed on frontend `fix/announcement-edit-label`, which this branch's base does not include |
+| Backend `test:visual` | **294 / 294** on the merged frontend `main`. On the branch build it was 290 / 294: the four misses were the announcement act's Edit step, the pre-existing missing accessible name of `INSTITUTION_SHOWCASE.md` §14, fixed on frontend `fix/announcement-edit-label` and now merged |
 | Backend `test:portal` (built portal, third-party origins aborted) | 18 / 18 |
 | Portal `lint`, `typecheck`, `test` (Vitest), `build` | green; 10 files / 69 tests; `/[locale]` 4.65 kB |
 | Portal browser pass (session script, fr + ar, with and without stats/logo/batch: entrance animations done within ~4.5 s, every reveal played, figures read as final values, first form and submit are the pre-registration ones and never covered, mobile bar hidden at the top / over the form / over the footer and shown past the form, no horizontal overflow 360–1440 px, nothing animated or armed under reduced motion, no console error) | 45 / 45 |
-| Frontend `lint` | no new finding: 77 before (base `4f422fc`), 77 after — the pre-existing ones cleared on `chore/frontend-lint` |
+| Frontend `lint` | no new finding: 77 before (base `4f422fc`), 77 after on the branch. On the merged `main` (with `chore/frontend-lint`): 0 errors, 10 `react-hooks/exhaustive-deps` warnings, none in a file this work touched |
 
 **Seen red first (R1)** — each new check was made to fail once:
 `home-motion-qa` mutations `hero-software` (a CPU rasteriser never downloads the
@@ -266,7 +271,7 @@ turns away):
 | Registries walked (§9) | Done — two receive something, nine recorded as nothing |
 | Consuming bricks wired; i18n × 10 (ERP) and × 8 (portal) | Done; native review open (§12) |
 | New checks seen red first | Done (§10) |
-| Harnesses green | ERP harnesses green; `test:visual` 290 / 294 on a pre-existing defect (§10); perf gate red on mobile `/` TBT (§12) |
-| `lint` / `build` / `audit:ci` | Frontend lint: no new finding; builds green; `audit:ci` red in backend and portal on advisories this work did not introduce (§12) |
+| Harnesses green | ERP harnesses green; `test:visual` 294 / 294 on the merged `main` (§10); perf gate red on mobile `/` TBT (§12) |
+| `lint` / `build` / `audit:ci` | Frontend lint on merged `main`: 0 errors, no warning in this work's files; builds green; frontend `npm audit` clean; `audit:ci` red in backend and portal on advisories this work did not introduce (§12) |
 | Browser QA: both themes, fr/en/ar, 390 and 1440 px, sign-in roles, reduced motion | Done through the harness captures and a visual read of them |
 | `CLAUDE.md`, `ERP_ROADMAP.md` §0, `INSTITUTION_SHOWCASE.md` | Done in the same commit |

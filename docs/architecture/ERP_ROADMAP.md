@@ -111,7 +111,8 @@ shell; the portal landing gains an SVG "Horizon" hero with the real next-batch
 date. Truth rules unchanged, no API change. Measured with a new performance
 harness: mobile home LCP 6.3 → 5.6 s, desktop home CLS 0.205 → 0.003; mobile home
 total blocking time +280 ms remains open. [Scope, evidence and open items](features/public-entry-redesign.md).
-Committed on 2026-12-09, not pushed or released; no phase, tier or price changes.
+Committed on 2026-12-09, merged and pushed on 2026-12-10, not released; no phase,
+tier or price changes.
 
 2026-12-04 institution showcase (owner-approved presentation work, outside the
 phase order): the ERP home now presents the client establishment, with ADMIN-only,
@@ -372,7 +373,7 @@ bug de ce projet capable de coûter le produit entier.
 
 ### Approved presentation work — 2026-12-09
 
-`IMPLEMENTED — COMMITTED, NOT RELEASED`: [Public entry redesign](features/public-entry-redesign.md),
+`IMPLEMENTED — MERGED AND PUSHED, NOT RELEASED`: [Public entry redesign](features/public-entry-redesign.md),
 B2 + B4 (no API, scope or entitlement change; B1 documentation only). Owns the visual
 presentation of the ERP home, sign-in and activation pages and the portal landing;
 the showcase contract of 2026-12-04 is unchanged. New frontend dependencies: `three`
