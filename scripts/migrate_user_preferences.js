@@ -63,7 +63,7 @@ async function migrateModel({ name, file, role, campusField }) {
     const result = await UserPreferences.findOneAndUpdate(
       { userId: doc._id },
       { $setOnInsert: { userId: doc._id, userModel, campusId, ...defaults } },
-      { upsert: true, new: false, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'before', setDefaultsOnInsert: true }
     );
 
     if (result === null) created++;

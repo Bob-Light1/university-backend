@@ -131,81 +131,74 @@ GradingScaleSchema.index(
 
 // ─── PRE-SAVE ─────────────────────────────────────────────────────────────────
 
-GradingScaleSchema.pre('save', async function (next) {
-  try {
+GradingScaleSchema.pre('save', async function () {
+  // ── 1. Invariant: a single isDefault scale per campus ─────────────────────
+  if (this.isModified('isDefault') && this.isDefault) {
+    await this.constructor.updateMany(
+      { schoolCampus: this.schoolCampus, _id: { $ne: this._id } },
+      { $set: { isDefault: false } }
+    );
+  }
 
-    // ── 1. Invariant : un seul isDefault par campus ───────────────────────────
-    if (this.isModified('isDefault') && this.isDefault) {
-      await this.constructor.updateMany(
-        { schoolCampus: this.schoolCampus, _id: { $ne: this._id } },
-        { $set: { isDefault: false } }
-      );
-    }
+  // ── 2. [S1-3] Decimal normalisation (IEEE 754) ────────────────────────────
+  if (this.maxScore != null) this.maxScore = parseFloat(this.maxScore.toFixed(4));
+  if (this.passMark != null) this.passMark = parseFloat(this.passMark.toFixed(4));
 
-    // ── 2. [S1-3] Decimal normalisation (IEEE 754) ────────────────────────────
-    if (this.maxScore != null) this.maxScore = parseFloat(this.maxScore.toFixed(4));
-    if (this.passMark != null) this.passMark = parseFloat(this.passMark.toFixed(4));
+  // ── 3. Basic validation: passMark ≤ maxScore ──────────────────────────────
+  if (this.passMark > this.maxScore) {
+    throw new Error(`passMark (${this.passMark}) cannot exceed maxScore (${this.maxScore}).`);
+  }
 
-    // ── 3. Validation basique passMark ≤ maxScore ─────────────────────────────
-    if (this.passMark > this.maxScore) {
-      return next(new Error(`passMark (${this.passMark}) cannot exceed maxScore (${this.maxScore}).`));
-    }
+  // ── 4. [S1-1] Band validation and sorting ─────────────────────────────────
+  if (this.isModified('bands') && this.bands.length > 0) {
 
-    // ── 4. [S1-1] Validation + tri des tranches (bands) ──────────────────────
-    if (this.isModified('bands') && this.bands.length > 0) {
+    // 4a. Basic validation of each band
+    for (let i = 0; i < this.bands.length; i++) {
+      const b = this.bands[i];
 
-      // 4a. Basic validation of each band
-      for (let i = 0; i < this.bands.length; i++) {
-        const b = this.bands[i];
-
-        if (b.min == null || b.max == null) {
-          return next(new Error(`Band at index ${i}: min and max are required.`));
-        }
-        // [S1-3] Normaliser les bornes aussi
-        b.min = parseFloat(b.min.toFixed(4));
-        b.max = parseFloat(b.max.toFixed(4));
-
-        if (b.min >= b.max) {
-          return next(new Error(
-            `Band at index ${i} is invalid: min (${b.min}) must be strictly less than max (${b.max}).`
-          ));
-        }
-        if (b.min < 0 || b.max > this.maxScore) {
-          return next(new Error(
-            `Band at index ${i} [${b.min}–${b.max}] is out of range [0, ${this.maxScore}].`
-          ));
-        }
+      if (b.min == null || b.max == null) {
+        throw new Error(`Band at index ${i}: min and max are required.`);
       }
+      // [S1-3] Normalise the bounds as well
+      b.min = parseFloat(b.min.toFixed(4));
+      b.max = parseFloat(b.max.toFixed(4));
 
-      // 4b. Sort by ascending min (auto-correction — API friendliness)
-      this.bands.sort((a, b) => a.min - b.min);
-
-      // 4c. Overlap detection after sort
-      for (let i = 0; i < this.bands.length - 1; i++) {
-        const cur  = this.bands[i];
-        const next_ = this.bands[i + 1];
-        if (cur.max >= next_.min) {
-          return next(new Error(
-            `Bands overlap: [${cur.min}–${cur.max}] and [${next_.min}–${next_.max}]. ` +
-            `Max of band ${i} (${cur.max}) must be strictly less than min of band ${i + 1} (${next_.min}).`
-          ));
-        }
+      if (b.min >= b.max) {
+        throw new Error(
+          `Band at index ${i} is invalid: min (${b.min}) must be strictly less than max (${b.max}).`
+        );
       }
-
-      // 4d. Avertissement si passMark n'est couvert par aucune tranche
-      const passInBand = this.bands.some((b) => this.passMark >= b.min && this.passMark <= b.max);
-      if (!passInBand) {
-        // Non-blocking warning — the scale remains usable
-        console.warn(
-          `[GradingScale "${this.name}"] passMark=${this.passMark} is not covered by any band. ` +
-          `Grade resolution at passing threshold will return null.`
+      if (b.min < 0 || b.max > this.maxScore) {
+        throw new Error(
+          `Band at index ${i} [${b.min}–${b.max}] is out of range [0, ${this.maxScore}].`
         );
       }
     }
 
-    next();
-  } catch (err) {
-    next(err);
+    // 4b. Sort by ascending min (auto-correction — API friendliness)
+    this.bands.sort((a, b) => a.min - b.min);
+
+    // 4c. Overlap detection after sort
+    for (let i = 0; i < this.bands.length - 1; i++) {
+      const cur  = this.bands[i];
+      const following = this.bands[i + 1];
+      if (cur.max >= following.min) {
+        throw new Error(
+          `Bands overlap: [${cur.min}–${cur.max}] and [${following.min}–${following.max}]. ` +
+          `Max of band ${i} (${cur.max}) must be strictly less than min of band ${i + 1} (${following.min}).`
+        );
+      }
+    }
+
+    // 4d. Warn when no band covers the passMark
+    const passInBand = this.bands.some((b) => this.passMark >= b.min && this.passMark <= b.max);
+    if (!passInBand) {
+      // Non-blocking warning — the scale remains usable
+      console.warn(
+        `[GradingScale "${this.name}"] passMark=${this.passMark} is not covered by any band. ` +
+        `Grade resolution at passing threshold will return null.`
+      );
+    }
   }
 });
 

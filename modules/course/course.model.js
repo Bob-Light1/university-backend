@@ -436,7 +436,7 @@ CourseSchema.pre('validate', async function () {
  * 1. Anti-cycle BFS on prerequisites (max depth 5).
  * 2. MIME type whitelist validation for locally-stored resources.
  */
-CourseSchema.pre('save', async function (next) {
+CourseSchema.pre('save', async function () {
   // ── 1. Circular prerequisite detection (BFS, max depth 5) ─────────────────
   if (this.isModified('prerequisites') && this.prerequisites.length > 0) {
     const currentId = this._id.toString();

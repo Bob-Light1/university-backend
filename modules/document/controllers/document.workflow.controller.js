@@ -406,7 +406,7 @@ const markOfficial = asyncHandler(async (req, res) => {
   const doc = await repo.updateDocumentById(
     req.params.id,
     { isOfficial: true, lastModifiedBy: { userId: req.user.id, userModel: documentService.resolveUserModel(req.user.role) } },
-    { new: true },
+    { returnDocument: 'after' },
   );
 
   if (!doc) return sendNotFound(res, 'Document');

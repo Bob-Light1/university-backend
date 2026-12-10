@@ -247,16 +247,13 @@ turns away):
   harness keeps its tolerance; the trade-off is the owner's to decide.
 - **Translations** of the rewritten `home` / `auth` keys and the portal's
   `batch_days` are not reviewed by native speakers.
-- **Portal `audit:ci`** is red on three `cross-spawn` advisories
-  (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), reached only
-  through `eslint` (development). Pre-existing: the portal lockfile is unchanged by
-  this work. Fix for a separate branch: lockfile update to `cross-spawn` 7.1.2,
-  inside `eslint`'s range, as the backend did on 2026-12-05.
-- **Backend `audit:ci`** is red on seven advisories published after the
-  2026-12-05 dependency pass (MongoDB driver GHSA-qmhq-mh7j-xr7c critical and
-  GHSA-77w5-j825-v4qm; `unzipper` GHSA-2756-j7rr-9464; `glob`
-  GHSA-3g3m-2fjr-6pw4 and GHSA-c6wh-w8c3-cv3g; `minimatch` GHSA-g3hv-75wg-m249
-  and GHSA-c859-jr93-m5j4). Untouched by this work; a separate dependency pass.
+- ~~**Portal `audit:ci`** red on three `cross-spawn` advisories~~ — closed
+  2026-12-10 on portal `fix/cross-spawn-advisories` (lockfile → `cross-spawn`
+  7.1.2, inside `eslint`'s range). Pre-existing; the redesign did not touch it.
+- ~~**Backend `audit:ci`** red on seven advisories published after the 2026-12-05
+  pass~~ — closed 2026-12-10 on backend `fix/mongodb-driver-advisories`
+  (Mongoose 9 / driver 7.9.1, `unzipper` 0.12.5; `CLAUDE.md` §8.1). Pre-existing;
+  the redesign did not touch it.
 - In development, the pre-existing barrel imports of the MUI icon package cost
   ~4.5 s of module evaluation on the first dev-server load; the production build
   is unaffected. Not changed here.
@@ -272,6 +269,6 @@ turns away):
 | Consuming bricks wired; i18n × 10 (ERP) and × 8 (portal) | Done; native review open (§12) |
 | New checks seen red first | Done (§10) |
 | Harnesses green | ERP harnesses green; `test:visual` 294 / 294 on the merged `main` (§10); perf gate red on mobile `/` TBT (§12) |
-| `lint` / `build` / `audit:ci` | Frontend lint on merged `main`: 0 errors, no warning in this work's files; builds green; frontend `npm audit` clean; `audit:ci` red in backend and portal on advisories this work did not introduce (§12) |
+| `lint` / `build` / `audit:ci` | Frontend lint on merged `main`: 0 errors, no warning in this work's files; builds green; frontend `npm audit` clean; `audit:ci` was red in backend and portal on advisories this work did not introduce; both patched 2026-12-10 on separate branches (§12) |
 | Browser QA: both themes, fr/en/ar, 390 and 1440 px, sign-in roles, reduced motion | Done through the harness captures and a visual read of them |
 | `CLAUDE.md`, `ERP_ROADMAP.md` §0, `INSTITUTION_SHOWCASE.md` | Done in the same commit |

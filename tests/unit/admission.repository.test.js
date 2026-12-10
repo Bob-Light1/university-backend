@@ -55,7 +55,7 @@ test('each mutation matches its prior status, campus and optimistic revision', a
   await repo.mutateLead(lead, 4, { status: 'dossier_submitted' }, null, session);
   expect(Lead.findOneAndUpdate).toHaveBeenCalledWith({
     _id: lead._id, schoolCampus: lead.schoolCampus, status: lead.status, 'dossier.revision': 4,
-  }, { $set: { status: 'dossier_submitted' }, $inc: { 'dossier.revision': 1 } }, { new: true, runValidators: true, session });
+  }, { $set: { status: 'dossier_submitted' }, $inc: { 'dossier.revision': 1 } }, { returnDocument: 'after', runValidators: true, session });
 });
 
 test('legacy absent revision is zero and never matches a newer dossier', async () => {

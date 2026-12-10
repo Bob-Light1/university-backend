@@ -91,7 +91,7 @@ const examGradingSchema = new mongoose.Schema(
 
 // ── Pre-save: compute derived fields ─────────────────────────────────────────
 
-examGradingSchema.pre('save', function (next) {
+examGradingSchema.pre('save', function () {
   // normalizedScore = score × 20 / maxScore
   if (this.score != null && this.maxScore) {
     this.normalizedScore = Math.round((this.score * 20 / this.maxScore) * 100) / 100;
@@ -117,8 +117,6 @@ examGradingSchema.pre('save', function (next) {
   if (this.isModified('status') && this.status === 'PUBLISHED' && !this.publishedAt) {
     this.publishedAt = new Date();
   }
-
-  next();
 });
 
 // ── Indexes ───────────────────────────────────────────────────────────────────

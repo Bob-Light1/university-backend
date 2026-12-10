@@ -114,7 +114,7 @@ const claimForSend = (id) =>
       $expr:   { $lt: ['$attempts', '$maxAttempts'] },
     },
     { $set: { status: 'sending', workerClaimedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('+privatePayload').lean();
 
 /**
@@ -126,7 +126,7 @@ const claimForRetry = (id, campusFilter = {}) =>
   Notification.findOneAndUpdate(
     { ...campusFilter, _id: id, channel: { $in: ['email', 'whatsapp'] }, status: { $in: ['pending', 'failed', 'skipped'] } },
     { $set: { status: 'sending', workerClaimedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('+privatePayload').lean();
 
 /** Requeues rows abandoned mid-send by a dead worker (`sending` older than `staleBefore` → `failed`). */

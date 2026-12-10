@@ -245,7 +245,7 @@ const softDeleteSession = (id, userId) =>
 
 /** Applies a state-machine transition (returns the updated doc). */
 const applySessionTransition = (id, setFields) =>
-  ExamSession.findByIdAndUpdate(id, { $set: setFields }, { new: true });
+  ExamSession.findByIdAndUpdate(id, { $set: setFields }, { returnDocument: 'after' });
 
 /** Sets a raw status on a session (DRAFT→ONGOING when a submission starts). */
 const setSessionStatus = (id, status) =>
@@ -330,7 +330,7 @@ const saveEnrollmentDoc = (doc) => doc.save();
 
 /** Updates an enrollment (manager override) — returns the populated doc. */
 const updateEnrollmentById = (id, updates) =>
-  ExamEnrollment.findByIdAndUpdate(id, { $set: updates }, { new: true })
+  ExamEnrollment.findByIdAndUpdate(id, { $set: updates }, { returnDocument: 'after' })
     .populate('student', 'firstName lastName matricule');
 
 /** Soft-delete of an enrollment. */
@@ -554,11 +554,11 @@ const saveAppealDoc = (doc) => doc.save();
 
 /** Updates an appeal (returns the updated doc). */
 const updateAppealById = (id, setFields) =>
-  ExamAppeal.findByIdAndUpdate(id, { $set: setFields }, { new: true });
+  ExamAppeal.findByIdAndUpdate(id, { $set: setFields }, { returnDocument: 'after' });
 
 /** Updates an appeal and returns the populated doc (resolution). */
 const updateAppealByIdPopulated = (id, setFields) =>
-  ExamAppeal.findByIdAndUpdate(id, { $set: setFields }, { new: true })
+  ExamAppeal.findByIdAndUpdate(id, { $set: setFields }, { returnDocument: 'after' })
     .populate('student', 'firstName lastName')
     .populate('grading', 'normalizedScore finalScore');
 
@@ -616,7 +616,7 @@ const insertManyQuestions = (docs) => QuestionBank.insertMany(docs, { ordered: f
 
 /** Updates a question (with validators). */
 const updateQuestionById = (id, updates) =>
-  QuestionBank.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true });
+  QuestionBank.findByIdAndUpdate(id, { $set: updates }, { returnDocument: 'after', runValidators: true });
 
 /** Soft-delete d'une question. */
 const softDeleteQuestion = (id, userId) =>
@@ -658,7 +658,7 @@ const upsertAnalyticsSnapshot = (sessionId, fields) =>
   ExamAnalyticsSnapshot.findOneAndUpdate(
     { examSession: sessionId },
     { $set: fields },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
 // ─────────────────────────────────────────────────────────────────────────────

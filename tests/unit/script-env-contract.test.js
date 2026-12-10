@@ -22,6 +22,7 @@
 const fs   = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
+const { loadAllModels } = require('../helpers/model-files');
 
 const ROOT        = path.join(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(ROOT, 'scripts');
@@ -96,24 +97,13 @@ describe('scripts/ — raw-driver collection name contract', () => {
    * "0 migrated" and exits 0. Unlike RES-①, which at least exited 1, this one looks like
    * a successful run against data that had nothing to migrate.
    *
-   * Model files are loaded from disk rather than trusted from `mongoose.modelNames()`,
-   * for the reason `hard-delete.test.js` does the same: a model no test imported would
-   * otherwise be invisible here, and invisible is how it reaches production.
+   * Model files are loaded from disk rather than trusted from `mongoose.modelNames()`
+   * (`tests/helpers/model-files.js`): a model no test imported would otherwise be
+   * invisible here, and invisible is how it reaches production.
    */
-  const modelFiles = (dir, acc = []) => {
-    for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (item.name === 'node_modules' || item.name.startsWith('.')) continue;
-      const full = path.join(dir, item.name);
-      if (item.isDirectory()) modelFiles(full, acc);
-      else if (/\.model\.js$/.test(item.name)) acc.push(full);
-    }
-    return acc;
-  };
-
   /** Every collection name Mongoose actually resolves, across every schema on disk. */
   const realCollectionNames = () => {
-    for (const file of modelFiles(path.join(ROOT, 'modules'))) require(file);
-    for (const file of modelFiles(path.join(ROOT, 'shared'))) require(file);
+    loadAllModels();
     return new Set(mongoose.modelNames().map((n) => mongoose.model(n).collection.collectionName));
   };
 

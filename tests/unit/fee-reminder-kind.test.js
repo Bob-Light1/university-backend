@@ -152,7 +152,7 @@ describe('StudentFee — schéma réel', () => {
     expect(kindPath.enumValues).toEqual(REMINDER_KIND_VALUES);
   });
 
-  test('le validateur refuse deux entrées du même type (invariant de la réclamation)', () => {
+  test('le validateur refuse deux entrées du même type (invariant de la réclamation)', async () => {
     const doc = new StudentFee({
       student: '507f1f77bcf86cd799439011',
       schoolCampus: '507f1f77bcf86cd799439012',
@@ -163,7 +163,7 @@ describe('StudentFee — schéma réel', () => {
         { kind: REMINDER_KINDS.DUE_IN_7D, sentAt: NOW },
       ],
     });
-    const err = doc.validateSync();
+    const err = await doc.validate().catch((error) => error);
     expect(err?.errors?.remindersSent).toBeDefined();
   });
 

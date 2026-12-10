@@ -65,7 +65,7 @@ const findOneScoped = (scopeFilter) =>
 const findOneScopedLean = (scopeFilter) => Staff.findOne(scopeFilter).lean();
 
 const updateScoped = (scopeFilter, body) =>
-  Staff.findOneAndUpdate(scopeFilter, { $set: body }, { new: true, runValidators: true })
+  Staff.findOneAndUpdate(scopeFilter, { $set: body }, { returnDocument: 'after', runValidators: true })
     .select(RESPONSE_SELECT).populate(...ROLE_POP).lean({ virtuals: true });
 
 const setSubRole = (id, subRoleId) =>
@@ -75,7 +75,7 @@ const findByIdWithRole = (id) =>
   Staff.findById(id).select(RESPONSE_SELECT).populate(...ROLE_POP).lean({ virtuals: true });
 
 const setStatusScoped = (scopeFilter, status) =>
-  Staff.findOneAndUpdate(scopeFilter, { $set: { status } }, { new: true })
+  Staff.findOneAndUpdate(scopeFilter, { $set: { status } }, { returnDocument: 'after' })
     .select(RESPONSE_SELECT).lean({ virtuals: true });
 
 const updatePassword = (id, hashedPassword) =>

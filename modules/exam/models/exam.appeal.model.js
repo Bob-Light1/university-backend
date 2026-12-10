@@ -49,7 +49,7 @@ const examAppealSchema = new mongoose.Schema(
 
 // ── Auto-set resolvedAt ───────────────────────────────────────────────────────
 
-examAppealSchema.pre('save', function (next) {
+examAppealSchema.pre('save', function () {
   if (
     this.isModified('status') &&
     ['RESOLVED', 'REJECTED'].includes(this.status) &&
@@ -57,7 +57,6 @@ examAppealSchema.pre('save', function (next) {
   ) {
     this.resolvedAt = new Date();
   }
-  next();
 });
 
 // ── Indexes ───────────────────────────────────────────────────────────────────

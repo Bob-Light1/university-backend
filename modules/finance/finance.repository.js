@@ -75,7 +75,7 @@ const softDeleteIncome = (id, extra = {}) =>
   Income.findOneAndUpdate(
     { _id: id, ...INCOME_LIVE, ...extra },
     { $set: softDeletePatch(Income) },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
 
 /** Sum of received incomes for a campus over an optional period. */
@@ -115,7 +115,7 @@ const softDeleteExpense = (id, extra = {}) =>
   Expense.findOneAndUpdate(
     { _id: id, ...EXPENSE_LIVE, ...extra },
     { $set: softDeletePatch(Expense) },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
 
 /** Sum of paid expenses for a campus over an optional period. */
@@ -147,7 +147,7 @@ const softDeleteCategory = (id) =>
   ExpenseCategory.findOneAndUpdate(
     { _id: id, ...CATEGORY_LIVE },
     { $set: softDeletePatch(ExpenseCategory) },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
 
 /** Count of non-deleted expenses referencing a category (deletion guard). */
@@ -225,19 +225,19 @@ const incrementAmountPaidGuarded = (id, delta, extra = {}) =>
       $expr: { $gte: ['$amountDue', { $add: ['$amountPaid', delta] }] },
     },
     { $inc: { amountPaid: delta } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean({ virtuals: true });
 
 /** Persists a derived status (used after an atomic amountPaid update bypasses pre-save). */
 const setFeeStatus = (id, status) =>
-  StudentFee.findByIdAndUpdate(id, { $set: { status } }, { new: true }).lean({ virtuals: true });
+  StudentFee.findByIdAndUpdate(id, { $set: { status } }, { returnDocument: 'after' }).lean({ virtuals: true });
 
 /** Soft-delete of a debt. @returns {Promise<Object|null>} */
 const softDeleteFee = (id, extra = {}) =>
   StudentFee.findOneAndUpdate(
     { _id: id, ...FEE_LIVE, ...extra },
     { $set: softDeletePatch(StudentFee) },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean({ virtuals: true });
 
 /**
@@ -310,7 +310,7 @@ const claimFeeForReminder = (feeId, cutoff, now) =>
       $or: [{ lastRemindedAt: null }, { lastRemindedAt: { $lt: cutoff } }],
     },
     { $set: { lastRemindedAt: now }, $inc: { reminderCount: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean({ virtuals: true });
 
 /**
@@ -376,7 +376,7 @@ const claimFeeForPreDueReminder = (feeId, kind, now) =>
       'remindersSent.kind': { $ne: kind },
     },
     { $push: { remindersSent: { kind, sentAt: now } } },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean({ virtuals: true });
 
 /** Stamps a manual reminder (admin endpoint) — unconditional, bumps the counter. */

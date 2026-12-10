@@ -144,14 +144,9 @@ mentorSchema.virtual('students', {
 });
 
 // ─── Pre-save: hash password ──────────────────────────────────────────────────
-mentorSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  try {
-    this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
-    next();
-  } catch (err) {
-    next(err);
-  }
+mentorSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
 });
 
 // ─── Instance method ──────────────────────────────────────────────────────────

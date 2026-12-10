@@ -26,7 +26,7 @@ const mutateLead = (lead, revision, patch, history, session) => Lead.findOneAndU
   _id: lead._id, schoolCampus: lead.schoolCampus, status: lead.status, ...revisionFilter(revision),
 }, {
   $set: patch, $inc: { 'dossier.revision': 1 }, ...(history && { $push: { statusHistory: history } }),
-}, { new: true, runValidators: true, session }).lean();
+}, { returnDocument: 'after', runValidators: true, session }).lean();
 
 /** Rotate or revoke access without changing the business dossier revision. */
 const setCapability = (filter, patch, session) => Lead.updateOne(filter, { $set: patch }, { session });
@@ -47,7 +47,7 @@ const createAttachment = async (data, session) => (await Attachment.create([data
 /** Archive metadata; the stored object is retained and still charged until guarded deletion. */
 const archiveAttachment = (id, lead, actor, session) => Attachment.findOneAndUpdate({
   _id: id, lead: lead._id, schoolCampus: lead.schoolCampus, ...notDeletedFilter(Attachment),
-}, { $set: { ...softDeletePatch(Attachment), deletedBy: actor } }, { new: true, session }).lean();
+}, { $set: { ...softDeletePatch(Attachment), deletedBy: actor } }, { returnDocument: 'after', session }).lean();
 
 /** Count retained bytes, including archived objects that still exist in storage. */
 async function getStorageBytes(campusId, { session } = {}) {

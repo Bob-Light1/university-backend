@@ -46,7 +46,7 @@ describe('lectures campus-isolées', () => {
 });
 
 describe('transitions atomiques', () => {
-  test('claimForGeneration : exclut GENERATING/PUBLISHED, pose GENERATING, new:false', async () => {
+  test('claimForGeneration : exclut GENERATING/PUBLISHED, pose GENERATING, returnDocument before', async () => {
     await repo.claimForGeneration({ schoolCampus: 'c1' }, '2024-2025', 'S1');
     const [filter, update, opts] = GaetConstraint.findOneAndUpdate.mock.calls[0];
     expect(filter).toMatchObject({
@@ -54,22 +54,22 @@ describe('transitions atomiques', () => {
       status: { $nin: [GAET_STATUS.GENERATING, GAET_STATUS.PUBLISHED] },
     });
     expect(update.$set.status).toBe(GAET_STATUS.GENERATING);
-    expect(opts).toEqual({ new: false });
+    expect(opts).toEqual({ returnDocument: 'before' });
   });
 
   test('upsert : upsert + new + setDefaultsOnInsert', async () => {
     await repo.upsert({ schoolCampus: 'c1' }, '2024-2025', 'S1', { status: 'DRAFT' });
     const [, , opts] = GaetConstraint.findOneAndUpdate.mock.calls[0];
-    expect(opts).toEqual({ upsert: true, new: true, setDefaultsOnInsert: true });
+    expect(opts).toEqual({ upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
   });
 
-  test('cancel : statut autorisé $in + passage CANCELLED, new:true', async () => {
+  test('cancel : statut autorisé $in + passage CANCELLED, returnDocument after', async () => {
     await repo.cancel('k1', { schoolCampus: 'c1' });
     const [filter, update, opts] = GaetConstraint.findOneAndUpdate.mock.calls[0];
     expect(filter.status.$in).toEqual([GAET_STATUS.GENERATED, GAET_STATUS.PARTIALLY_GENERATED, GAET_STATUS.FAILED]);
     expect(update.$set.status).toBe(GAET_STATUS.CANCELLED);
     expect(update.$set.generatedSessions).toEqual([]);
-    expect(opts).toEqual({ new: true });
+    expect(opts).toEqual({ returnDocument: 'after' });
   });
 
   test('markPublished : findByIdAndUpdate PUBLISHED + publishedBy', async () => {

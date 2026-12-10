@@ -80,12 +80,12 @@ const findAssignmentsFor = (id, campusId) =>
 
 /** Scoped update (PUT). @returns {Promise<Object|null>} */
 const updateScoped = (scopeFilter, body) =>
-  Mentor.findOneAndUpdate(scopeFilter, { $set: body }, { new: true, runValidators: true })
+  Mentor.findOneAndUpdate(scopeFilter, { $set: body }, { returnDocument: 'after', runValidators: true })
     .select(RESPONSE_SELECT).lean({ virtuals: true });
 
 /** Changement de statut scoped (status/archive/restore). @returns {Promise<Object|null>} */
 const setStatusScoped = (scopeFilter, status) =>
-  Mentor.findOneAndUpdate(scopeFilter, { $set: { status } }, { new: true })
+  Mentor.findOneAndUpdate(scopeFilter, { $set: { status } }, { returnDocument: 'after' })
     .select(RESPONSE_SELECT).lean({ virtuals: true });
 
 /** Updates the password (already hashed — bypasses pre('save')). */

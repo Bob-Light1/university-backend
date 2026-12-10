@@ -50,12 +50,12 @@ const findScopedRaw = (roleId, campusScope) =>
   StaffRole.findOne(scopeFilter(roleId, campusScope)).lean();
 
 const updateScoped = (roleId, campusScope, updates) =>
-  StaffRole.findOneAndUpdate(scopeFilter(roleId, campusScope), { $set: updates }, { new: true, runValidators: true })
+  StaffRole.findOneAndUpdate(scopeFilter(roleId, campusScope), { $set: updates }, { returnDocument: 'after', runValidators: true })
     .populate('campus', 'campus_name').lean();
 
 /** Activates/deactivates a role (no hook → findByIdAndUpdate is faithful). */
 const setActive = (id, isActive) =>
-  StaffRole.findByIdAndUpdate(id, { $set: { isActive } }, { new: true }).lean();
+  StaffRole.findByIdAndUpdate(id, { $set: { isActive } }, { returnDocument: 'after' }).lean();
 
 const deleteById = (id) => StaffRole.findByIdAndDelete(id);
 

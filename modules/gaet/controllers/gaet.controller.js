@@ -331,7 +331,7 @@ const generateSchedule = asyncHandler(async (req, res) => {
   const { academicYear, semester } = req.body;
 
   // Atomically set GENERATING — fails if already GENERATING or PUBLISHED.
-  // Use { new: false } to get the document BEFORE the update so we can restore
+  // Use { returnDocument: 'before' } to get the document BEFORE the update so we can restore
   // the original status if pre-flight checks fail (instead of always resetting to DRAFT).
   const constraint = await gaetRepo.claimForGeneration(campusFilter, academicYear, semester);
 

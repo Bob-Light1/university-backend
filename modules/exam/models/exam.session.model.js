@@ -158,21 +158,19 @@ const examSessionSchema = new mongoose.Schema(
 
 // ── Validation ────────────────────────────────────────────────────────────────
 
-examSessionSchema.pre('validate', function (next) {
+examSessionSchema.pre('validate', function () {
   if (this.endTime && this.startTime && this.endTime <= this.startTime) {
-    return next(new Error('endTime must be strictly after startTime.'));
+    throw new Error('endTime must be strictly after startTime.');
   }
-  next();
 });
 
 // ── Auto-timestamps on status transitions ─────────────────────────────────────
 
-examSessionSchema.pre('save', function (next) {
+examSessionSchema.pre('save', function () {
   if (this.isModified('status')) {
     if (this.status === 'SCHEDULED' && !this.publishedAt) this.publishedAt = new Date();
     if (this.status === 'COMPLETED' && !this.completedAt) this.completedAt = new Date();
   }
-  next();
 });
 
 // ── Indexes ───────────────────────────────────────────────────────────────────

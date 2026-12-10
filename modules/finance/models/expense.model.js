@@ -128,12 +128,11 @@ const expenseSchema = new mongoose.Schema(
   }
 );
 
-expenseSchema.pre("save", function (next) {
+expenseSchema.pre("save", function () {
   if (this.expenseDate) {
     this.month = this.expenseDate.getMonth() + 1;
     this.year = this.expenseDate.getFullYear();
   }
-  next();
 });
 
 // Reporting: expenses of a campus over a given period.

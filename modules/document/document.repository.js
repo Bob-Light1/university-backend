@@ -362,7 +362,7 @@ const reserveShareDownload = (id, maxDownloads, now) =>
       downloadCount: { $lt: maxDownloads },
     },
     { $inc: { downloadCount: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   );
 
 /** Releases a previously reserved download slot (compensating action on failure). */
@@ -375,7 +375,7 @@ const recordShareAccessIp = (id, ip) =>
 
 /** Revokes a scoped share link (revokeShareLink). Returns the updated doc. */
 const revokeShare = (filter, payload) =>
-  DocumentShare.findOneAndUpdate(filter, payload, { new: true });
+  DocumentShare.findOneAndUpdate(filter, payload, { returnDocument: 'after' });
 
 /** Active share links of a document (hash excluded from the response), recent-first sort. */
 const listShares = (filter) =>

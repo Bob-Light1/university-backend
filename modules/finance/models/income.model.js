@@ -143,12 +143,11 @@ const incomeSchema = new mongoose.Schema(
 );
 
 
-incomeSchema.pre("save", function (next) {
+incomeSchema.pre("save", function () {
   if (this.incomeDate) {
     this.month = this.incomeDate.getMonth() + 1;
     this.year = this.incomeDate.getFullYear();
   }
-  next();
 });
 
 // Reporting: incomes of a campus over a given period.

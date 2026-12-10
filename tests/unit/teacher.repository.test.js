@@ -150,7 +150,7 @@ describe('schedule', () => {
     expect(filter).toEqual({ studentScheduleRef: 'ssr1' });
     expect(update.$set).toEqual({ status: 'PUBLISHED' });
     expect(update.$setOnInsert).toEqual({ reference: 'TS-REF-1' });
-    expect(opts).toEqual({ upsert: true, new: true, setDefaultsOnInsert: true });
+    expect(opts).toEqual({ upsert: true, returnDocument: 'after', setDefaultsOnInsert: true });
   });
 
   test('listTeacherTodaySessions : PUBLISHED/isDeleted + bornes gte/lte sur startTime + tri startTime asc', () => {

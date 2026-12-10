@@ -449,7 +449,7 @@ const updateDocument = async (documentId, dto, reason, req) => {
       },
     };
 
-    const updated = await repo.updateDocumentById(documentId, { $set: updates }, { new: true, session });
+    const updated = await repo.updateDocumentById(documentId, { $set: updates }, { returnDocument: 'after', session });
 
     await writeAudit(session, {
       documentId: updated._id,

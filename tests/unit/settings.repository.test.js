@@ -24,7 +24,7 @@ const repo = require('../../modules/settings/settings.repository');
 
 beforeEach(() => jest.clearAllMocks());
 
-const UPSERT_OPTS = { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true };
+const UPSERT_OPTS = { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, runValidators: true };
 
 describe('lectures', () => {
   test('findByUserId : findOne({ userId }) en lean', async () => {

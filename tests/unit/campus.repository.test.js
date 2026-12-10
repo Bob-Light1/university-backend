@@ -102,7 +102,7 @@ describe('controller', () => {
     const [id, update, opts] = Campus.findByIdAndUpdate.mock.calls[0];
     expect(id).toBe('c1');
     expect(update).toEqual({ $set: { defaultLanguage: 'fr' } });
-    expect(opts).toEqual({ new: true, runValidators: true });
+    expect(opts).toEqual({ returnDocument: 'after', runValidators: true });
     expect(q.select).toHaveBeenCalledWith('defaultLanguage defaultTimezone defaultGradeFormat campus_name');
   });
 });

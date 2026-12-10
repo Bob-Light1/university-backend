@@ -106,7 +106,7 @@ describe('claim atomique (multi-instance)', () => {
         $expr:   { $lt: ['$attempts', '$maxAttempts'] },
       },
       { $set: { status: 'sending', workerClaimedAt: expect.any(Date) } },
-      { new: true }
+      { returnDocument: 'after' }
     );
   });
 
@@ -115,7 +115,7 @@ describe('claim atomique (multi-instance)', () => {
     expect(Notification.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: 'id1', channel: { $in: ['email', 'whatsapp'] }, status: { $in: ['pending', 'failed', 'skipped'] } },
       { $set: { status: 'sending', workerClaimedAt: expect.any(Date) } },
-      { new: true }
+      { returnDocument: 'after' }
     );
   });
 

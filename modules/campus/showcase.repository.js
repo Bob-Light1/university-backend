@@ -42,7 +42,7 @@ const saveConfig = ({ _id, expectedRevision, fields, updatedBy }, session) =>
       $setOnInsert: { _id },
     },
     {
-      new: true, upsert: expectedRevision === 0, runValidators: true, session, setDefaultsOnInsert: true,
+      returnDocument: 'after', upsert: expectedRevision === 0, runValidators: true, session, setDefaultsOnInsert: true,
     },
   ).lean();
 

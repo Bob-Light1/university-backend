@@ -339,7 +339,11 @@ declarations are synthetic and do not make the existing payment workflow audited
   bounded changes/references/reasons. It refuses query/document updates, saves of
   existing rows, replacements, deletion, mixed mutation bulks and `$merge`/`$out`.
   Insert-only bulk validation cannot be disabled by `skipValidation`; lean
-  `insertMany` is refused. Existing ledger enrichment remains supported.
+  `insertMany` is refused. Since the Mongoose 9 upgrade (2026-12-10) none of these
+  guards can be skipped with `{ middleware: false }` either: they are mandatory
+  middleware (`shared/lib/mandatory-middleware.js`), and the lean refusal sits on
+  the model because Mongoose 9 no longer passes options to `insertMany` hooks.
+  Existing ledger enrichment remains supported.
 - Five schema indexes cover unique mutation identity and ordered campus/entity/
   partner/scope history. `scripts/prepare-audit-journal.js` only reads on dry run,
   including when the namespace is absent. Explicit apply adds missing indexes,

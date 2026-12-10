@@ -516,7 +516,7 @@ class GenericEntityController {
       let updatedEntity = await this.Model.findByIdAndUpdate(
         id,
         updates,
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       ).select('-password');
 
       updatedEntity = await this._populate(updatedEntity);

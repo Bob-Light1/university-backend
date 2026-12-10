@@ -341,7 +341,7 @@ const upsertStudentScheduleByReference = (reference, fields) =>
   StudentSchedule.findOneAndUpdate(
     { reference },
     { $set: fields },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
 /** Update of a StudentSchedule entry by reference. */
@@ -422,7 +422,7 @@ const softDeleteScheduleSession = (id, campusFilter, actorId) =>
   StudentSchedule.findOneAndUpdate(
     { _id: id, isDeleted: false, ...campusFilter },
     { isDeleted: true, deletedAt: new Date(), deletedBy: actorId, lastModifiedBy: actorId },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
 /** Paginated overview of sessions (admin). Filter composed by the caller. */

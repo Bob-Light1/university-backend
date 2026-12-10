@@ -214,7 +214,7 @@ FinalTranscriptSchema.index(
 
 // ─── PRE-SAVE ─────────────────────────────────────────────────────────────────
 
-FinalTranscriptSchema.pre('save', function (next) {
+FinalTranscriptSchema.pre('save', function () {
   if (this.isModified('status')) {
     if (this.status === TRANSCRIPT_STATUS.VALIDATED && !this.validatedAt) {
       this.validatedAt = new Date();
@@ -223,7 +223,6 @@ FinalTranscriptSchema.pre('save', function (next) {
       this.sealedAt = new Date();
     }
   }
-  next();
 });
 
 // ─── INSTANCE METHODS ─────────────────────────────────────────────────────────
@@ -362,7 +361,7 @@ FinalTranscriptSchema.statics.generateForStudent = async function ({
         status:         'DRAFT',
       },
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
 
   return transcript;

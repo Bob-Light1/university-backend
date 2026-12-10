@@ -85,7 +85,7 @@ const updatePassword = (id, hashedPassword) =>
 
 /** Updates the default preferences and returns the associated projection. */
 const updateDefaults = (id, update) =>
-  Campus.findByIdAndUpdate(id, { $set: update }, { new: true, runValidators: true })
+  Campus.findByIdAndUpdate(id, { $set: update }, { returnDocument: 'after', runValidators: true })
     .select('defaultLanguage defaultTimezone defaultGradeFormat campus_name').lean();
 
 // ── Cross-module service reads (formerly campus.service) ─────────────────────────────
@@ -128,7 +128,7 @@ const getCampusDocById = (campusId) => Campus.findById(campusId);
 /** Serialize admission/student capacity decisions within the caller's transaction. */
 const lockAdmissionCampus = (id, session) => Campus.findOneAndUpdate(
   { _id: id, status: 'active' }, { $inc: { admissionWriteVersion: 1 } },
-  { new: true, session },
+  { returnDocument: 'after', session },
 ).select('campus_number campusSlug campus_name admissionRequirements entitlement features defaultLanguage commissionConfig').lean();
 
 /** Read the campus-configurable required dossier categories. */
@@ -137,7 +137,7 @@ const getAdmissionConfig = (id) => Campus.findById(id).select('admissionRequirem
 /** Update requirement categories; already submitted dossiers retain their own snapshot. */
 const setAdmissionConfig = (id, requirements) => Campus.findOneAndUpdate(
   { _id: id, status: 'active' }, { $set: { admissionRequirements: requirements } },
-  { new: true, runValidators: true },
+  { returnDocument: 'after', runValidators: true },
 ).select('admissionRequirements campus_name').lean();
 
 const getCampusCommissionConfig = (campusId) =>
@@ -162,7 +162,7 @@ const setCampusCommissionConfig = (campusId, cfg) =>
       'commissionConfig.updatedBy':       cfg.updatedBy,
       'commissionConfig.updatedAt':       new Date(),
     } },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).select('commissionConfig campus_name').lean();
 
 /**
@@ -242,7 +242,7 @@ const setCampusEntitlement = (campusId, entitlement, auditEntry) =>
   Campus.findByIdAndUpdate(
     campusId,
     { $set: { entitlement }, $push: { entitlementAudit: auditEntry } },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).select('entitlement campus_name status').lean();
 
 const getActiveCampusBySlug = (campusSlug, select = '_id') =>

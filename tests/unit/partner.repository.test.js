@@ -86,7 +86,7 @@ describe('partner', () => {
     expect(out).toEqual({ data: [{ _id: '1' }], total: 7 });
   });
 
-  test('setPartnerStatusScoped : findOneAndUpdate scopé { $set: status }, new:true, projection sûre', async () => {
+  test('setPartnerStatusScoped : findOneAndUpdate scopé { $set: status }, returnDocument after, projection sûre', async () => {
     const q = Partner.findOneAndUpdate();
     Partner.findOneAndUpdate.mockClear();
     Partner.findOneAndUpdate.mockReturnValueOnce(q);
@@ -94,7 +94,7 @@ describe('partner', () => {
     const [filter, update, opts] = Partner.findOneAndUpdate.mock.calls[0];
     expect(filter).toEqual({ _id: 'p1', schoolCampus: 'c1' });
     expect(update).toEqual({ $set: { status: 'suspended' } });
-    expect(opts).toEqual({ new: true });
+    expect(opts).toEqual({ returnDocument: 'after' });
     expect(q.select).toHaveBeenCalledWith('-password -__v');
   });
 
@@ -142,7 +142,7 @@ describe('leads', () => {
     const [filter, update, opts] = PartnerLead.findOneAndUpdate.mock.calls[0];
     expect(filter).toEqual({ _id: 'l1', honeypotTripped: false, schoolCampus: 'c1' });
     expect(update).toEqual({ $set: { status: 'enrolled' }, $push: { statusHistory: entry } });
-    expect(opts).toEqual({ new: true });
+    expect(opts).toEqual({ returnDocument: 'after' });
     expect(q.lean).toHaveBeenCalledWith({ virtuals: true });
   });
 
@@ -188,12 +188,12 @@ describe('commissions', () => {
     expect(out).toEqual({ data: [{ _id: 'k1' }], total: 7 });
   });
 
-  test('updateCommissionScoped : findOneAndUpdate scopé { $set }, new:true', async () => {
+  test('updateCommissionScoped : findOneAndUpdate scopé { $set }, returnDocument after', async () => {
     await repo.updateCommissionScoped('k1', { schoolCampus: 'c1' }, { status: 'validated' });
     const [filter, update, opts] = PartnerCommission.findOneAndUpdate.mock.calls[0];
     expect(filter).toEqual({ _id: 'k1', schoolCampus: 'c1' });
     expect(update).toEqual({ $set: { status: 'validated' } });
-    expect(opts).toEqual({ new: true });
+    expect(opts).toEqual({ returnDocument: 'after' });
   });
 
   test('countBlockingCommissions : status $in pending/validated', async () => {

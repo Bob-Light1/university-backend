@@ -15,6 +15,12 @@ async function findAccount(userModel, userId) {
   return query.lean();
 }
 
+/**
+ * Update-pipeline options. Mongoose 9 refuses an array update unless the call opts in
+ * with `updatePipeline`; without it every failed login threw instead of counting.
+ */
+const PIPELINE_UPDATE = Object.freeze({ updatePipeline: true, returnDocument: 'after' });
+
 /** Atomically count failures, resetting an expired window without waiting for TTL. */
 async function recordFailure(userModel, userId, schoolCampus, now) {
   const filter = { userModel, userId };
@@ -25,10 +31,10 @@ async function recordFailure(userModel, userId, schoolCampus, now) {
     expiresAt: new Date(now.getTime() + LOCK_MS),
   } }];
   try {
-    return await LoginState.findOneAndUpdate(filter, pipeline, { upsert: true, new: true }).lean();
+    return await LoginState.findOneAndUpdate(filter, pipeline, { ...PIPELINE_UPDATE, upsert: true }).lean();
   } catch (error) {
     if (error.code !== 11000) throw error;
-    return LoginState.findOneAndUpdate(filter, pipeline, { new: true }).lean();
+    return LoginState.findOneAndUpdate(filter, pipeline, PIPELINE_UPDATE).lean();
   }
 }
 
@@ -42,7 +48,7 @@ module.exports = {
   rotate: (id, oldHash, newHash, now) => Session.findOneAndUpdate({
     _id: id, refreshHash: oldHash, revokedAt: null, expiresAt: { $gt: now },
     [`usedRefreshHashes.${MAX_ROTATIONS - 1}`]: { $exists: false },
-  }, { $set: { refreshHash: newHash }, $push: { usedRefreshHashes: oldHash } }, { new: true }).lean(),
+  }, { $set: { refreshHash: newHash }, $push: { usedRefreshHashes: oldHash } }, { returnDocument: 'after' }).lean(),
   /** Revoke one session or every session belonging to an authenticated actor. */
   revoke: (filter, now) => Session.updateMany({ ...filter, revokedAt: null }, { $set: { revokedAt: now } }),
   /** Read unexpired lock state. */

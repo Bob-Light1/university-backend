@@ -261,31 +261,25 @@ parentSchema.virtual('fullName').get(function () {
 });
 
 // ── PRE-SAVE MIDDLEWARE ───────────────────────────────────────────────────────
-parentSchema.pre('save', async function (next) {
-  try {
-    // Normalize email
-    if (this.email) this.email = this.email.toLowerCase().trim();
+parentSchema.pre('save', async function () {
+  // Normalize email
+  if (this.email) this.email = this.email.toLowerCase().trim();
 
-    // Uppercase nationalId
-    if (this.nationalId) this.nationalId = this.nationalId.toUpperCase().trim();
+  // Uppercase nationalId
+  if (this.nationalId) this.nationalId = this.nationalId.toUpperCase().trim();
 
-    // Hash password only when it has been modified
-    if (this.isModified('password')) {
-      const salt    = await bcrypt.genSalt(SALT_ROUNDS);
-      this.password = await bcrypt.hash(this.password, salt);
-    }
+  // Hash password only when it has been modified
+  if (this.isModified('password')) {
+    const salt    = await bcrypt.genSalt(SALT_ROUNDS);
+    this.password = await bcrypt.hash(this.password, salt);
+  }
 
-    // Auto-generate parentRef on first save
-    if (!this.parentRef) {
-      const { nextSequence } = require('../../shared/db/counter.model');
-      const year      = new Date().getFullYear();
-      const seq       = await nextSequence(`parent_ref_${year}`);
-      this.parentRef  = `PAR-${year}-${String(seq).padStart(5, '0')}`;
-    }
-
-    next();
-  } catch (err) {
-    next(err);
+  // Auto-generate parentRef on first save
+  if (!this.parentRef) {
+    const { nextSequence } = require('../../shared/db/counter.model');
+    const year      = new Date().getFullYear();
+    const seq       = await nextSequence(`parent_ref_${year}`);
+    this.parentRef  = `PAR-${year}-${String(seq).padStart(5, '0')}`;
   }
 });
 
