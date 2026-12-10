@@ -128,8 +128,8 @@ const registerJobs = (cron, jobs, options = {}) => {
 };
 
 /**
- * The platform's eight jobs (CLAUDE.md §11). Every require is deferred into a
- * loader so that a broken module is one failed job, not eight.
+ * The platform's nine jobs (CLAUDE.md §11). Every require is deferred into a
+ * loader so that a broken module is one failed job, not nine.
  */
 const projectJobs = () => [
   { name: 'document-retention',  schedule: '0 2 * * 0',    load: () => require('../../modules/document').service.runRetentionJob },
@@ -143,6 +143,9 @@ const projectJobs = () => [
   // job rather than greeted here with a "due today" notice.
   { name: 'finance-due-soon',    schedule: '0 7 * * *',    load: () => require('../../modules/finance').service.runDueSoonJob },
   { name: 'print-queue-sweep',   schedule: '*/2 * * * *',  load: () => require('../../modules/academic-print').service.runPrintQueueJob },
+  // The boot sweep alone left a claim younger than 15 min at a restart stuck
+  // until the next restart (course 12.4, finding ⑬).
+  { name: 'gaet-zombie-sweep',   schedule: '*/5 * * * *',  load: () => require('../../modules/gaet').service.recoverZombieJobs },
 ];
 
 module.exports = { registerJobs, projectJobs, JOB_FAILURE, CRON_TIMEZONE };

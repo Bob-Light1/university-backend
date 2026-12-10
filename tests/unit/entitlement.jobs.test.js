@@ -4,7 +4,7 @@
  * Phase 5 — "the edges" (`docs/architecture/CAMPUS_ENTITLEMENT_DESIGN.md` §9).
  *
  * The gate on the HTTP surface is pinned by `tests/integration/entitlement.test.js`.
- * What this suite pins is everything that happens WITHOUT a request: the eight
+ * What this suite pins is everything that happens WITHOUT a request: the nine
  * crons, the notification foundation, the public portal and the quotas. Those
  * are the sites where a mistake is silent — a cron has no user watching it, and
  * "no email was sent" is the one failure nobody reports.
@@ -88,9 +88,12 @@ describe('emission sites (§9.1)', () => {
   });
 
   it('leaves the hygiene-only jobs ungated', () => {
-    // Retention answers a legal duty and the print sweep drains in-flight jobs:
-    // silencing either is a worse outcome than an over-visible module.
-    for (const name of ['document-retention', 'print-queue-sweep', 'announcement-expiry', 'notification-retry']) {
+    // Retention answers a legal duty, the print sweep drains in-flight jobs and the
+    // GAET sweep releases crash-locked constraints: silencing any of them is a
+    // worse outcome than an over-visible module.
+    for (const name of [
+      'document-retention', 'print-queue-sweep', 'announcement-expiry', 'notification-retry', 'gaet-zombie-sweep',
+    ]) {
       expect(jobs.emissionFeatureOf(name)).toBeNull();
     }
   });

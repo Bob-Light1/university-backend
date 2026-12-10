@@ -14,10 +14,12 @@
  * prevent, and it is the one the client notices.
  *
  * ── THE RULE: SILENCE THE EMISSION, NEVER THE HYGIENE ───────────────────────
- * "Module off ⇒ job off" is wrong, and dangerously so for two of the eight.
+ * "Module off ⇒ job off" is wrong, and dangerously so for three of the nine.
  * `document-retention` answers a legal duty (stopping it keeps personal data
  * past its lawful period — a silent compliance breach); `print-queue-sweep`
- * drains in-flight jobs (stopping it hangs them forever). Each cron therefore
+ * drains in-flight jobs (stopping it hangs them forever); `gaet-zombie-sweep`
+ * releases constraints a crash left GENERATING (stopping it locks them, and a
+ * module switched back on would find them refusing every generation). Each cron therefore
  * declares its NATURE in `shared/constants/features.constants.js`, and only the
  * emission is gated. Some jobs are both: `competition-closing` settles the
  * ranking whatever happens and only withholds the winner mails.

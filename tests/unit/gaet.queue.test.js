@@ -63,6 +63,25 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+describe('heldConstraintIds — what the zombie sweep must not touch', () => {
+  test('lists the constraints queued or running in this process, and forgets finished ones', async () => {
+    await queue.enqueueGeneration(job('c-1')); // runs (cap 1)
+    await queue.enqueueGeneration(job('c-2')); // waits
+
+    expect((await queue.heldConstraintIds()).sort()).toEqual(['c-1', 'c-2']);
+
+    mockThreads[0].emit('message', result);
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(await queue.heldConstraintIds()).toEqual(['c-2']); // c-2 now running
+
+    mockThreads[1].emit('message', result);
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(await queue.heldConstraintIds()).toEqual([]);
+  });
+});
+
 describe('in-process GAET queue shutdown', () => {
   test('waits for a running generation and persists its result', async () => {
     await queue.enqueueGeneration(job('c-1'));
@@ -102,5 +121,49 @@ describe('in-process GAET queue shutdown', () => {
 
     expect(mockThreads).toHaveLength(0);
     expect(repo.markFailed).not.toHaveBeenCalled();
+  });
+});
+
+describe('heldConstraintIds — the shared BullMQ queue', () => {
+  // No Redis server in CI: bullmq and ioredis are replaced. What is pinned is the
+  // set of states asked for (a state left out is a live job the sweep can fail)
+  // and that a Redis error reaches the caller instead of reading as "nothing held".
+  let getJobs;
+
+  beforeEach(() => {
+    jest.resetModules();
+    process.env.REDIS_URL = 'redis://127.0.0.1:6379';
+    getJobs = jest.fn();
+    jest.doMock('ioredis', () => jest.fn().mockImplementation(() => ({ disconnect: jest.fn() })));
+    jest.doMock('bullmq', () => ({
+      Queue:  jest.fn().mockImplementation(() => ({ getJobs, add: jest.fn(), close: jest.fn() })),
+      Worker: jest.fn().mockImplementation(() => ({ on: jest.fn(), close: jest.fn() })),
+    }));
+    queue = require('../../modules/gaet/gaet.queue');
+  });
+
+  afterEach(() => {
+    delete process.env.REDIS_URL;
+    jest.dontMock('ioredis');
+    jest.dontMock('bullmq');
+  });
+
+  test('covers every state a job waits or runs in, across instances', async () => {
+    getJobs.mockResolvedValue([
+      { data: { constraintId: 'c-1' } },
+      null, // a job removed between the range read and its fetch
+      { data: { constraintId: 'c-2' } },
+    ]);
+
+    await expect(queue.heldConstraintIds()).resolves.toEqual(['c-1', 'c-2']);
+    expect(getJobs.mock.calls[0][0]).toEqual(expect.arrayContaining([
+      'active', 'waiting', 'delayed', 'prioritized', 'paused', 'waiting-children',
+    ]));
+  });
+
+  test('a Redis error propagates, so the sweep does not run blind', async () => {
+    getJobs.mockRejectedValue(new Error('ECONNREFUSED'));
+
+    await expect(queue.heldConstraintIds()).rejects.toThrow('ECONNREFUSED');
   });
 });

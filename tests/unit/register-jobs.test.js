@@ -1,18 +1,18 @@
 'use strict';
 
 /**
- * shared/lib/register-jobs — enregistrement des jobs de fond (B9-① / B9-②).
+ * @file register-jobs.test.js
+ * @description shared/lib/register-jobs — background job registration (B9-① / B9-②).
  *
- * Le bloc remplacé dans server.js entourait quinze opérations indépendantes d'un
- * seul `try`. Les tests ci-dessous portent donc sur l'ISOLEMENT (un échec ne peut
- * pas atteindre le job suivant), sur la VÉRACITÉ du motif rapporté, et sur le fait
- * que l'horloge de déclenchement est écrite dans le code plutôt qu'héritée du
- * fuseau du conteneur.
+ * The block this replaced in server.js wrapped fifteen independent operations in a
+ * single `try`. The tests below therefore cover ISOLATION (one failure cannot reach
+ * the next job), the TRUTH of the reported reason, and the fact that the trigger
+ * clock is written in the code rather than inherited from the container's time zone.
  */
 
 const { registerJobs, projectJobs, JOB_FAILURE, CRON_TIMEZONE } = require('../../shared/lib/register-jobs');
 
-/** Doublure minimale de node-cron : enregistre, et reproduit le vrai validate(). */
+/** Minimal node-cron double: records registrations and reproduces the real validate(). */
 function fakeCron() {
   const registered = [];
   return {
@@ -24,8 +24,8 @@ function fakeCron() {
 
 const silent = { error() {}, warn() {}, log() {} };
 
-describe('registerJobs — isolement des échecs (B9-①)', () => {
-  test('un loader qui lève n’empêche pas les autres jobs de s’enregistrer', () => {
+describe('registerJobs — failure isolation (B9-①)', () => {
+  test('a loader that throws does not stop the other jobs from registering', () => {
     const cron = fakeCron();
 
     const { scheduled, failed } = registerJobs(cron, [
@@ -34,14 +34,14 @@ describe('registerJobs — isolement des échecs (B9-①)', () => {
       { name: 'c', schedule: '0 3 * * *', load: () => () => {} },
     ], { logger: silent });
 
-    // Le bloc historique de server.js en aurait enregistré ZÉRO.
+    // The historical server.js block would have registered NONE.
     expect(scheduled).toEqual(['a', 'c']);
     expect(failed).toHaveLength(1);
     expect(failed[0]).toMatchObject({ name: 'b', reason: JOB_FAILURE.LOAD_THREW });
   });
 
-  test('le bloc historique à try unique n’en aurait enregistré AUCUN (baseline du bug)', () => {
-    // Reproduction de la forme retirée de server.js : quinze opérations, un seul try.
+  test('the historical single-try block would have registered NONE (bug baseline)', () => {
+    // Reproduction of the shape removed from server.js: fifteen operations, one try.
     const cron = fakeCron();
     let warned = null;
 
@@ -56,13 +56,13 @@ describe('registerJobs — isolement des échecs (B9-①)', () => {
       warned = 'node-cron not available — cron jobs disabled.';
     }
 
-    // Le require de `b` lève AVANT le premier cron.schedule : les trois jobs sautent.
+    // The require of `b` throws BEFORE the first cron.schedule: all three jobs are lost.
     expect(cron.registered).toHaveLength(0);
-    // …et le message accuse node-cron, qui s'est chargé sans problème.
+    // …and the message blames node-cron, which loaded without any problem.
     expect(warned).toMatch(/node-cron not available/);
   });
 
-  test('le motif rapporté porte l’erreur réelle, jamais une cause devinée', () => {
+  test('the reported reason carries the real error, never a guessed cause', () => {
     const cron = fakeCron();
     const logger = { ...silent, error: jest.fn() };
 
@@ -71,12 +71,12 @@ describe('registerJobs — isolement des échecs (B9-①)', () => {
     ], { logger });
 
     expect(failed[0].error).toMatch(/nonexistent/);
-    // La phrase que l'ancien handler imprimait sans l'avoir vérifiée.
+    // The sentence the old handler printed without checking it.
     expect(failed[0].error).not.toMatch(/node-cron/);
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('nonexistent'));
   });
 
-  test('un loader qui rend undefined est un échec nommé, pas une tâche planifiée', () => {
+  test('a loader returning undefined is a named failure, not a scheduled task', () => {
     const cron = fakeCron();
 
     const { scheduled, failed } = registerJobs(cron, [
@@ -85,21 +85,21 @@ describe('registerJobs — isolement des échecs (B9-①)', () => {
 
     expect(scheduled).toEqual([]);
     expect(failed[0].reason).toBe(JOB_FAILURE.NOT_A_FUNCTION);
-    expect(cron.registered).toHaveLength(0); // undefined ne doit jamais atteindre cron.schedule
+    expect(cron.registered).toHaveLength(0); // undefined must never reach cron.schedule
   });
 
-  test('une expression cron invalide est son propre motif d’échec', () => {
+  test('an invalid cron expression is its own failure reason', () => {
     const cron = fakeCron();
 
     const { failed } = registerJobs(cron, [
-      { name: 'typo', schedule: '0 2 * *', load: () => () => {} }, // quatre champs, pas cinq
+      { name: 'typo', schedule: '0 2 * *', load: () => () => {} }, // four fields, not five
     ], { logger: silent });
 
     expect(failed[0].reason).toBe(JOB_FAILURE.BAD_SCHEDULE);
     expect(cron.registered).toHaveLength(0);
   });
 
-  test('un scheduler qui refuse l’enregistrement est isolé lui aussi', () => {
+  test('a scheduler that refuses the registration is isolated as well', () => {
     const cron = fakeCron();
     cron.schedule = jest.fn(() => { throw new Error('scheduler refused'); });
 
@@ -111,7 +111,7 @@ describe('registerJobs — isolement des échecs (B9-①)', () => {
     expect(failed[0].reason).toBe(JOB_FAILURE.SCHEDULE_THREW);
   });
 
-  test('le manifeste laisse l’appelant décider du sens d’un enregistrement partiel', () => {
+  test('the manifest lets the caller decide what a partial registration means', () => {
     const cron = fakeCron();
 
     const manifest = registerJobs(cron, [
@@ -124,25 +124,25 @@ describe('registerJobs — isolement des échecs (B9-①)', () => {
   });
 });
 
-describe('registerJobs — horloge de déclenchement (B9-②)', () => {
-  test('l’horloge de déclenchement est UTC, écrite dans le code', () => {
-    // Le TZ de l'hôte n'est défini nulle part dans ce dépôt. Les jobs, eux,
-    // calculent en UTC (competition.closing.cron : getUTCFullYear/getUTCMonth) :
-    // laisser node-cron matcher sur l'heure locale du conteneur fait clôturer
-    // chaque compétition mensuelle avec un mois de retard à l'ouest de Greenwich.
+describe('registerJobs — trigger clock (B9-②)', () => {
+  test('the trigger clock is UTC, written in the code', () => {
+    // The host TZ is set nowhere in this repository. The jobs compute in UTC
+    // (competition.closing.cron: getUTCFullYear/getUTCMonth): letting node-cron
+    // match on the container's local time closes every monthly competition a
+    // month late west of Greenwich.
     expect(CRON_TIMEZONE).toBe('UTC');
   });
 
-  test('AUCUN des huit jobs réels n’est enregistré sans fuseau', () => {
+  test('NONE of the nine real jobs is registered without a time zone', () => {
     const cron = fakeCron();
 
     registerJobs(cron, projectJobs(), { timezone: CRON_TIMEZONE, logger: silent });
 
-    expect(cron.registered).toHaveLength(8);
+    expect(cron.registered).toHaveLength(9);
     for (const r of cron.registered) expect(r.opts.timezone).toBe('UTC');
   });
 
-  test('le fuseau est appliqué à CHAQUE enregistrement', () => {
+  test('the time zone is applied to EVERY registration', () => {
     const cron = fakeCron();
 
     registerJobs(cron, [
@@ -154,7 +154,7 @@ describe('registerJobs — horloge de déclenchement (B9-②)', () => {
     for (const r of cron.registered) expect(r.opts.timezone).toBe('UTC');
   });
 
-  test('chaque tâche est nommée, pour que node-cron ne journalise pas un job anonyme', () => {
+  test('every task is named, so node-cron never logs an anonymous job', () => {
     const cron = fakeCron();
 
     registerJobs(cron, [
@@ -165,22 +165,22 @@ describe('registerJobs — horloge de déclenchement (B9-②)', () => {
   });
 });
 
-describe('projectJobs — les huit jobs réels de la plateforme', () => {
-  test('les huit se chargent depuis les façades et s’enregistrent', () => {
+describe('projectJobs — the platform\'s nine real jobs', () => {
+  test('all nine load from their facades and register', () => {
     const cron = fakeCron();
 
     const { scheduled, failed } = registerJobs(cron, projectJobs(), { timezone: 'UTC', logger: silent });
 
     expect(failed).toEqual([]);
-    expect(scheduled).toHaveLength(8);
+    expect(scheduled).toHaveLength(9);
     expect(scheduled).toEqual(expect.arrayContaining([
       'document-retention', 'exam-anticheat', 'announcement-expiry',
       'competition-closing', 'notification-retry', 'finance-overdue',
-      'finance-due-soon', 'print-queue-sweep',
+      'finance-due-soon', 'print-queue-sweep', 'gaet-zombie-sweep',
     ]));
   });
 
-  test('les huit horaires correspondent à ceux documentés dans CLAUDE.md §11', () => {
+  test('the nine schedules match the ones documented in CLAUDE.md §11', () => {
     const byName = Object.fromEntries(projectJobs().map((j) => [j.name, j.schedule]));
 
     expect(byName).toEqual({
@@ -190,9 +190,11 @@ describe('projectJobs — les huit jobs réels de la plateforme', () => {
       'competition-closing': '5 0 1 * *',
       'notification-retry':  '*/10 * * * *',
       'finance-overdue':     '0 6 * * *',
-      // 07:00 : après la bascule des impayés de 06:00, jamais avant.
+      // 07:00: after the 06:00 past-due transition, never before.
       'finance-due-soon':    '0 7 * * *',
       'print-queue-sweep':   '*/2 * * * *',
+      // Course 12.4, finding ⑬: the boot sweep alone left young claims stuck.
+      'gaet-zombie-sweep':   '*/5 * * * *',
     });
   });
 });

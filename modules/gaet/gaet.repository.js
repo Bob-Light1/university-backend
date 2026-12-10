@@ -188,12 +188,14 @@ const cancel = (id, campusFilter) =>
 /**
  * Recovers zombie jobs (GENERATING timed out) → FAILED.
  * @param {number} thresholdMs - minimum age of generatingStartedAt
+ * @param {string[]} [excludeIds] - constraints whose generation is still queued or
+ *   running: live, whatever the age of their claim
  * @returns {Promise<number>} number of jobs recovered
  */
-const recoverZombies = async (thresholdMs) => {
+const recoverZombies = async (thresholdMs, excludeIds = []) => {
   const cutoff = new Date(Date.now() - thresholdMs);
   const result = await GaetConstraint.updateMany(
-    { status: GAET_STATUS.GENERATING, generatingStartedAt: { $lt: cutoff } },
+    { status: GAET_STATUS.GENERATING, generatingStartedAt: { $lt: cutoff }, _id: { $nin: excludeIds } },
     { $set: { status: GAET_STATUS.FAILED, generatingStartedAt: null } },
   );
   return result.modifiedCount;

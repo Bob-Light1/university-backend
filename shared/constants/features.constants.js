@@ -383,7 +383,8 @@ const FEATURE_REGISTRY = Object.freeze({
   gaet: {
     label: 'Automatic timetabling', core: false, minState: null, records: [],
     dependsOn: ['campus', 'class', 'subject', 'teacher'], usesWhenAvailable: ['student'],
-    routers: ['/api/gaet'], minPlan: FEATURE_PLANS.PREMIUM, crons: [],
+    routers: ['/api/gaet'], minPlan: FEATURE_PLANS.PREMIUM,
+    crons: [{ name: 'gaet-zombie-sweep', nature: CRON_NATURE.HYGIENE }],
   },
   partner: {
     label: 'Partners & referrals', core: false, minState: null, records: [],

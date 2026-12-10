@@ -55,12 +55,10 @@ const startupWork = mongoose
     // ── GAET zombie recovery ──────────────────────────────────────────────────
     // Any GaetConstraint that was left in GENERATING status when the server
     // crashed / restarted is a zombie job.  Recover them to FAILED so the
-    // campus manager can re-trigger generation cleanly.
+    // campus manager can re-trigger generation cleanly. The `gaet-zombie-sweep`
+    // cron repeats this every five minutes; the service logs what it recovers.
     try {
-      const recovered = await require('./modules/gaet').service.recoverZombieJobs();
-      if (recovered > 0) {
-        console.warn(`⚠️  [GAET] Recovered ${recovered} zombie generation job(s) → FAILED.`);
-      }
+      await require('./modules/gaet').service.recoverZombieJobs();
     } catch (gaetErr) {
       console.error('❌ [GAET] Zombie recovery failed:', gaetErr.message);
     }

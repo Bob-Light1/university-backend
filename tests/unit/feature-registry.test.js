@@ -417,17 +417,18 @@ describe('crons', () => {
       .map((cron) => cron.feature)
       .sort();
     // Retention answers a legal duty; the print sweep drains in-flight jobs;
-    // announcement expiry and competition closing settle state nobody sees.
+    // announcement expiry and competition closing settle state nobody sees; the
+    // GAET zombie sweep releases constraints a crash left locked in GENERATING.
     expect(hygiene).toEqual([
-      'academic-print', 'announcement', 'document', 'notification', 'public-portal',
+      'academic-print', 'announcement', 'document', 'gaet', 'notification', 'public-portal',
     ]);
   });
 
   test('emission jobs are the ones a disabled module must silence', () => {
-    // Dédupliqué : un module peut porter PLUSIEURS jobs d'émission (finance en a
-    // deux, impayés à 06:00 et pré-échéance à 07:00). Ce qui est épinglé ici est
-    // l'ensemble des modules concernés ; les noms de jobs le sont par le test
-    // « the registry declares exactly the jobs the platform schedules ».
+    // Deduplicated: a module may carry SEVERAL emission jobs (finance has two,
+    // overdue at 06:00 and pre-due at 07:00). What is pinned here is the set of
+    // modules involved; job names are pinned by the test
+    // "the registry declares exactly the jobs the platform schedules".
     const emission = [...new Set(FEATURE_CRONS
       .filter((cron) => cron.nature === CRON_NATURE.EMISSION)
       .map((cron) => cron.feature))].sort();
