@@ -64,7 +64,18 @@ describe('API inter-modules — fonctions de service attendues', () => {
     ['academic-print',  ['runPrintQueueJob', 'renderPdf', 'getCampusBranding']],
   ];
 
-  describe.each([...CONTRACTS, ...CRON_CONTRACTS])('modules/%s.service', (name, fns) => {
+  // Called by server.js outside any request. A facade that stops exporting one of
+  // these does not fail at boot: the shutdown functions throw only at SIGTERM, inside
+  // their phase (the process exits 1 and that worker is never drained), and the
+  // zombie recovery throws into its own catch, logged once.
+  const SERVER_CONTRACTS = [
+    ['document',        ['shutdownPool']],
+    ['academic-print',  ['shutdownAcademicPool', 'drainPrintQueue']],
+    ['gaet',            ['shutdownQueue', 'recoverZombieJobs']],
+    ['public-portal',   ['shutdownIngestionQueue']],
+  ];
+
+  describe.each([...CONTRACTS, ...CRON_CONTRACTS, ...SERVER_CONTRACTS])('modules/%s.service', (name, fns) => {
     const service = require(`../../modules/${name}`).service;
     test.each(fns)('expose %s()', (fn) => {
       expect(typeof service[fn]).toBe('function');

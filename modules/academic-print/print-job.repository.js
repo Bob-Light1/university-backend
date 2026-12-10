@@ -85,6 +85,16 @@ const findClaimablePendingIds = (limit = 20) =>
     .select('_id')
     .lean();
 
+/**
+ * Hand one PROCESSING job back to the queue (worker shutdown). The results already
+ * pushed stay on it, so the next claim resumes where this worker stopped.
+ */
+const release = (jobId) =>
+  PrintJob.updateOne(
+    { _id: jobId, status: 'PROCESSING' },
+    { $set: { status: 'PENDING', workerClaimedAt: null } }
+  );
+
 /** Requeue PROCESSING jobs whose worker likely died (claimed before `staleBefore`). */
 const requeueStale = (staleBefore) =>
   PrintJob.updateMany(
@@ -102,5 +112,6 @@ module.exports = {
   touchProcessing,
   paginateForCampus,
   findClaimablePendingIds,
+  release,
   requeueStale,
 };

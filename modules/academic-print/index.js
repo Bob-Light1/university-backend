@@ -14,6 +14,6 @@ const service = require('./academic-print.service');
 
 module.exports = {
   routes,   // mounted by server.js :  app.use('/api/print', routes)
-  service,  // { shutdownAcademicPool, cleanupExpiredPrintFiles, runPrintQueueJob }
+  service,  // { shutdownAcademicPool, cleanupExpiredPrintFiles, runPrintQueueJob, drainPrintQueue, renderPdf, getCampusBranding }
   // NO model exported. NO controller exported.
 };

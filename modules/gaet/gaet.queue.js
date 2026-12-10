@@ -19,8 +19,11 @@
  *                      enforced by the BullMQ Worker (`concurrency` option).
  *  • REDIS_URL unset → in-process queue: a semaphore + FIFO waiting list inside
  *                      this Node process. Zero infrastructure, ideal for dev and
- *                      single-instance free-tier deployments. Queued jobs are lost
- *                      on restart but recovered to FAILED by the boot-time zombie
+ *                      single-instance free-tier deployments. On a graceful
+ *                      shutdown it refuses new jobs, marks the jobs still waiting
+ *                      FAILED (re-triggerable at once) and waits for the running
+ *                      generations, each bounded by GAET_MAX_DURATION_MS. Only a
+ *                      crash leaves GENERATING rows, for the boot-time zombie
  *                      sweep (gaet.service.recoverZombieJobs).
  *
  *  Switching to the distributed backend is a deployment concern only: set
@@ -147,27 +150,44 @@ if (process.env.REDIS_URL) {
 } else {
   // ── In-process backend ────────────────────────────────────────────────────
   const waiting = []; // FIFO list of pending payloads
-  let active    = 0;
+  const running = new Set(); // processGenerationJob promises in flight
+  let closing   = false;
 
   const drain = () => {
-    while (active < MAX_CONCURRENCY && waiting.length > 0) {
+    while (running.size < MAX_CONCURRENCY && waiting.length > 0) {
       const payload = waiting.shift();
-      active += 1;
       // processGenerationJob never throws, but guard the slot release regardless.
-      processGenerationJob(payload).finally(() => {
-        active -= 1;
+      const run = processGenerationJob(payload).finally(() => {
+        running.delete(run);
         drain();
       });
+      running.add(run);
     }
   };
 
   enqueueImpl = (payload) => {
+    // The controller restores the constraint's status and answers 503 on a rejection.
+    if (closing) return Promise.reject(new Error('GAET generation queue is shutting down.'));
     waiting.push(payload);
     drain();
     return Promise.resolve();
   };
 
-  shutdownImpl = () => Promise.resolve();
+  shutdownImpl = async () => {
+    closing = true;
+    // Claimed GENERATING but never started: FAILED now, so the campus manager can
+    // re-trigger after the restart instead of waiting out the zombie threshold.
+    const dropped = waiting.splice(0);
+    if (dropped.length > 0) {
+      console.warn(`⚠️  [GAET] Shutdown: ${dropped.length} queued generation(s) marked FAILED.`);
+    }
+    await Promise.allSettled([
+      ...dropped.map(({ constraintId }) => gaetRepo.markFailed(constraintId).catch((err) => {
+        console.error(`[GAET] Failed to mark queued constraint ${constraintId} as FAILED:`, err.message);
+      })),
+      ...running,
+    ]);
+  };
 
   console.log(`✅ [GAET] Generation queue: in-process — concurrency ${MAX_CONCURRENCY}.`);
 }

@@ -6,6 +6,7 @@
  * Current consumers:
  *   - server.js : shutdownAcademicPool (graceful Puppeteer pool shutdown)
  *   - server.js (cron) : runPrintQueueJob (sweep the persisted print job queue)
+ *   - server.js (shutdown) : drainPrintQueue (stop the worker before the pool closes)
  *   - modules/document (retention cron) : cleanupExpiredPrintFiles
  *   - modules/finance (fee receipt) : renderPdf + getCampusBranding
  *
@@ -28,12 +29,13 @@ const {
   renderPdf,
   getCampusBranding,
 } = require('./academic-pdf.service');
-const { runPrintQueueJob } = require('./print-job.processor');
+const { runPrintQueueJob, drainPrintQueue } = require('./print-job.processor');
 
 module.exports = {
   shutdownAcademicPool,
   cleanupExpiredPrintFiles,
   runPrintQueueJob,
+  drainPrintQueue,
   renderPdf,          // (html, { format, landscape, margins }) → Buffer
   getCampusBranding,  // (campusId) → { campus_name, location, logoDataUrl }
 };
