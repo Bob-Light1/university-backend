@@ -144,9 +144,8 @@ studentFeeSchema.virtual('balance').get(function () {
 });
 
 // Derived status recalculated on every save (creation + payment).
-studentFeeSchema.pre('save', function (next) {
+studentFeeSchema.pre('save', function () {
   this.status = computeStatus(this);
-  next();
 });
 
 // List/dashboard: quickly find a campus's open debts.

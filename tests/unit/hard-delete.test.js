@@ -19,6 +19,7 @@
 const fs   = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
+const { loadAllModels } = require('../helpers/model-files');
 
 const {
   REGISTRY,
@@ -175,28 +176,17 @@ describe('hard-delete registry — no reference is left undeclared', () => {
    * deliberate: the registry requires its models lazily, so a model nobody imported would
    * otherwise be invisible here — and invisible is exactly how it would reach production.
    */
-  const ROOT = path.resolve(__dirname, '../..');
-
-  const modelFiles = (dir, acc = []) => {
-    for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (item.name === 'node_modules' || item.name.startsWith('.')) continue;
-      const full = path.join(dir, item.name);
-      if (item.isDirectory()) modelFiles(full, acc);
-      else if (/\.model\.js$/.test(item.name)) acc.push(full);
-    }
-    return acc;
-  };
-
   /** `Model.path` → the entity model it references, for every loaded schema. */
   const allRefs = () => {
-    for (const file of modelFiles(path.join(ROOT, 'modules'))) require(file);
-    for (const file of modelFiles(path.join(ROOT, 'shared'))) require(file);
+    loadAllModels();
 
     const refs = [];
     for (const name of mongoose.modelNames()) {
       mongoose.model(name).schema.eachPath((p, type) => {
         let ref = type.options?.ref;
-        if (type.instance === 'Array' && type.caster) ref = type.caster.options?.ref ?? ref;
+        // Mongoose 9 exposes an array's item type as `embeddedSchemaType` (`caster` is gone).
+        const item = type.instance === 'Array' ? type.embeddedSchemaType : null;
+        if (item) ref = item.options?.ref ?? ref;
         if (typeof ref === 'string') refs.push({ from: name, path: p, to: ref });
       });
     }
@@ -204,6 +194,13 @@ describe('hard-delete registry — no reference is left undeclared', () => {
   };
 
   const refs = allRefs();
+
+  // Array references are read through the array's item schema type. If that accessor stops
+  // resolving, every array reference silently drops out of `refs` and the coverage check
+  // below passes against nothing — so one known array reference must always be found.
+  it('reads references declared inside arrays', () => {
+    expect(refs).toContainEqual({ from: 'Class', path: 'students', to: 'Student' });
+  });
 
   describe.each(Object.entries(REGISTRY))('%s', (key, entry) => {
     it('declares a relation for every schema path referencing it', () => {

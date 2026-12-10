@@ -122,49 +122,68 @@ describe('journal projections and retry identities', () => {
 
 describe('actual immutable model middleware', () => {
   const id = new mongoose.Types.ObjectId();
+  /** `[driver method, invoke(options)]` — `options` reaches the operation itself. */
   const methods = [
-    ['updateOne', () => AuditEvent.updateOne({ _id: id }, { $set: { reason: 'changed' } })],
-    ['updateMany', () => AuditEvent.updateMany({}, { $set: { reason: 'changed' } })],
-    ['findOneAndUpdate', () => AuditEvent.findByIdAndUpdate(id, { reason: 'changed' })],
-    ['replaceOne', () => AuditEvent.replaceOne({ _id: id }, eventRecord())],
-    ['findOneAndReplace', () => AuditEvent.findOneAndReplace({ _id: id }, eventRecord())],
-    ['updateOne', () => AuditEvent.hydrate({ _id: id }).updateOne({ reason: 'changed' })],
-    ['deleteOne', () => AuditEvent.deleteOne({ _id: id })],
-    ['deleteMany', () => AuditEvent.deleteMany({})],
-    ['findOneAndDelete', () => AuditEvent.findByIdAndDelete(id)],
-    ['deleteOne', () => AuditEvent.hydrate({ _id: id }).deleteOne()],
-    ['updateOne', () => AuditEvent.hydrate({ ...eventRecord(), _id: id }).save({ validateBeforeSave: false })],
+    ['updateOne', opts => AuditEvent.updateOne({ _id: id }, { $set: { reason: 'changed' } }, opts)],
+    ['updateMany', opts => AuditEvent.updateMany({}, { $set: { reason: 'changed' } }, opts)],
+    ['findOneAndUpdate', opts => AuditEvent.findByIdAndUpdate(id, { reason: 'changed' }, opts)],
+    ['replaceOne', opts => AuditEvent.replaceOne({ _id: id }, eventRecord(), opts)],
+    ['findOneAndReplace', opts => AuditEvent.findOneAndReplace({ _id: id }, eventRecord(), opts)],
+    ['updateOne', opts => AuditEvent.hydrate({ _id: id }).updateOne({ reason: 'changed' }, opts)],
+    ['deleteOne', opts => AuditEvent.deleteOne({ _id: id }, opts)],
+    ['deleteMany', opts => AuditEvent.deleteMany({}, opts)],
+    ['findOneAndDelete', opts => AuditEvent.findByIdAndDelete(id, opts)],
+    ['deleteOne', opts => AuditEvent.hydrate({ _id: id }).deleteOne(opts)],
+    ['updateOne', opts => AuditEvent.hydrate({ ...eventRecord(), _id: id }).save({ validateBeforeSave: false, ...opts })],
   ];
-  test.each(methods)('rejects %s before the driver %#', async (method, invoke) => {
-    const driver = jest.spyOn(AuditEvent.collection, method).mockResolvedValue({});
-    await expect(invoke()).rejects.toHaveProperty('code', ERROR.IMMUTABLE);
-    expect(driver).not.toHaveBeenCalled();
+  /**
+   * Mongoose ≥ 9.2 lets a caller skip every application hook with either form below;
+   * the ledger's guards are mandatory middleware and must hold regardless.
+   */
+  const SKIP_MIDDLEWARE = [
+    ['without options', undefined],
+    ['with middleware: false', { middleware: false }],
+    ['with middleware.pre: false', { middleware: { pre: false } }],
+  ];
+
+  describe.each(SKIP_MIDDLEWARE)('%s', (_skip, opts) => {
+    test.each(methods)('rejects %s before the driver %#', async (method, invoke) => {
+      const driver = jest.spyOn(AuditEvent.collection, method).mockResolvedValue({});
+      await expect(invoke(opts)).rejects.toHaveProperty('code', ERROR.IMMUTABLE);
+      expect(driver).not.toHaveBeenCalled();
+    });
+
+    test.each(['updateOne', 'updateMany', 'replaceOne', 'deleteOne', 'deleteMany'])('rejects entire unordered bulk containing %s', async operation => {
+      const driver = jest.spyOn(AuditEvent.collection, 'bulkWrite').mockResolvedValue({});
+      await expect(AuditEvent.bulkWrite([
+        { insertOne: { document: eventRecord() } },
+        { [operation]: { filter: {}, update: { $set: { reason: 'changed' } }, replacement: eventRecord() } },
+      ], { ordered: false, ...opts })).rejects.toHaveProperty('code', ERROR.IMMUTABLE);
+      expect(driver).not.toHaveBeenCalled();
+    });
+
+    test('insert paths cannot disable event validation', async () => {
+      const bad = eventRecord();
+      bad.changes[0].before = { credential: 'private' };
+      const bulk = jest.spyOn(AuditEvent.collection, 'bulkWrite').mockResolvedValue({});
+      const insert = jest.spyOn(AuditEvent.collection, 'insertMany').mockResolvedValue({});
+      await expect(AuditEvent.bulkWrite([{ insertOne: { document: bad } }], { skipValidation: true, ...opts })).rejects.toHaveProperty('code', ERROR.INVALID_EVENT);
+      await expect(AuditEvent.insertMany([bad], { ...opts })).rejects.toHaveProperty('code', ERROR.INVALID_EVENT);
+      await expect(AuditEvent.insertMany([eventRecord()], { lean: true, ...opts })).rejects.toHaveProperty('code', ERROR.INVALID_EVENT);
+      await expect(new AuditEvent(bad).save({ ...opts })).rejects.toHaveProperty('code', ERROR.INVALID_EVENT);
+      expect(bulk).not.toHaveBeenCalled();
+      expect(insert).not.toHaveBeenCalled();
+    });
+
+    test.each(['$merge', '$out'])('rejects aggregation writes through %s', async stage => {
+      const driver = jest.spyOn(AuditEvent.collection, 'aggregate').mockReturnValue({ toArray: async () => [] });
+      await expect(AuditEvent.aggregate([{ $match: {} }, { [stage]: 'audit_events' }], opts)).rejects.toHaveProperty('code', ERROR.IMMUTABLE);
+      expect(driver).not.toHaveBeenCalled();
+    });
   });
 
-  test.each(['updateOne', 'updateMany', 'replaceOne', 'deleteOne', 'deleteMany'])('rejects entire unordered bulk containing %s', async operation => {
-    const driver = jest.spyOn(AuditEvent.collection, 'bulkWrite').mockResolvedValue({});
-    await expect(AuditEvent.bulkWrite([
-      { insertOne: { document: eventRecord() } },
-      { [operation]: { filter: {}, update: { $set: { reason: 'changed' } }, replacement: eventRecord() } },
-    ], { ordered: false })).rejects.toHaveProperty('code', ERROR.IMMUTABLE);
-    expect(driver).not.toHaveBeenCalled();
-  });
-
-  test('model validates before casting; insert-only bulk cannot disable event validation', async () => {
-    const valid = new AuditEvent(eventRecord());
-    await expect(valid.validate()).resolves.toBeUndefined();
-    const bad = eventRecord();
-    bad.changes[0].before = { credential: 'private' };
-    const driver = jest.spyOn(AuditEvent.collection, 'bulkWrite').mockResolvedValue({});
-    await expect(AuditEvent.bulkWrite([{ insertOne: { document: bad } }], { skipValidation: true })).rejects.toHaveProperty('code', ERROR.INVALID_EVENT);
-    expect(driver).not.toHaveBeenCalled();
-    await expect(AuditEvent.insertMany([eventRecord()], { lean: true })).rejects.toHaveProperty('code', ERROR.INVALID_EVENT);
-  });
-
-  test.each(['$merge', '$out'])('rejects aggregation writes through %s', async stage => {
-    const driver = jest.spyOn(AuditEvent.collection, 'aggregate').mockReturnValue({ toArray: async () => [] });
-    await expect(AuditEvent.aggregate([{ $match: {} }, { [stage]: 'audit_events' }])).rejects.toHaveProperty('code', ERROR.IMMUTABLE);
-    expect(driver).not.toHaveBeenCalled();
+  test('a valid event passes model validation', async () => {
+    await expect(new AuditEvent(eventRecord()).validate()).resolves.toBeUndefined();
   });
 
   test.each([

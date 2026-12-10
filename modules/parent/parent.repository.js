@@ -46,11 +46,11 @@ const updatePassword = (id, hashedPassword) =>
   Parent.findByIdAndUpdate(id, { password: hashedPassword });
 
 const updateOwnProfile = (id, updates) =>
-  Parent.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true })
+  Parent.findByIdAndUpdate(id, { $set: updates }, { returnDocument: 'after', runValidators: true })
     .select(NO_NOTES_SELECT).populate('schoolCampus', 'campus_name').lean({ virtuals: true });
 
 const updateProfileImage = (id, url) =>
-  Parent.findByIdAndUpdate(id, { $set: { profileImage: url } }, { new: true })
+  Parent.findByIdAndUpdate(id, { $set: { profileImage: url } }, { returnDocument: 'after' })
     .select('_id firstName lastName profileImage').lean({ virtuals: true });
 
 // ── CRUD ──────────────────────────────────────────────────────────────────────
@@ -109,14 +109,14 @@ const updateScoped = (id, campusFilter, updates) =>
   Parent.findOneAndUpdate(
     { _id: id, ...campusFilter, status: NOT_ARCHIVED },
     { $set: updates },
-    { new: true, runValidators: true },
+    { returnDocument: 'after', runValidators: true },
   ).select(RESPONSE_SELECT).populate('schoolCampus', 'campus_name').populate('children', 'firstName lastName').lean({ virtuals: true });
 
 const setStatusScoped = (id, campusFilter, status) =>
   Parent.findOneAndUpdate(
     { _id: id, ...campusFilter, status: NOT_ARCHIVED },
     { $set: { status } },
-    { new: true },
+    { returnDocument: 'after' },
   ).select(NO_NOTES_SELECT).lean({ virtuals: true });
 
 /** Active parent within the scope (preconditions: _id, schoolCampus). */
@@ -124,7 +124,7 @@ const findActiveScoped = (id, campusFilter) =>
   Parent.findOne({ _id: id, ...campusFilter, status: NOT_ARCHIVED }).lean();
 
 const setChildren = (id, children) =>
-  Parent.findByIdAndUpdate(id, { $set: { children } }, { new: true, runValidators: true })
+  Parent.findByIdAndUpdate(id, { $set: { children } }, { returnDocument: 'after', runValidators: true })
     .select(NO_NOTES_SELECT).populate('children', 'firstName lastName profileImage').lean({ virtuals: true });
 
 /**
@@ -136,7 +136,7 @@ const resetForReactivation = (id, campusFilter, hashedPlaceholder) =>
   Parent.findOneAndUpdate(
     { _id: id, ...campusFilter, status: NOT_ARCHIVED },
     { $set: { password: hashedPlaceholder, status: 'pending' } },
-    { new: true },
+    { returnDocument: 'after' },
   ).select('_id firstName email schoolCampus preferredLanguage').lean();
 
 /**
@@ -148,10 +148,10 @@ const hardDeleteScoped = (id, campusFilter) =>
   Parent.findOneAndDelete({ _id: id, ...campusFilter });
 
 const archiveScoped = (id, campusFilter) =>
-  Parent.findOneAndUpdate({ _id: id, ...campusFilter, status: NOT_ARCHIVED }, { $set: { status: 'archived' } }, { new: true });
+  Parent.findOneAndUpdate({ _id: id, ...campusFilter, status: NOT_ARCHIVED }, { $set: { status: 'archived' } }, { returnDocument: 'after' });
 
 const restoreScoped = (id, campusFilter) =>
-  Parent.findOneAndUpdate({ _id: id, ...campusFilter, status: 'archived' }, { $set: { status: 'active' } }, { new: true });
+  Parent.findOneAndUpdate({ _id: id, ...campusFilter, status: 'archived' }, { $set: { status: 'active' } }, { returnDocument: 'after' });
 
 // ── Analytics ─────────────────────────────────────────────────────────────────
 

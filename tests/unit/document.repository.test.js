@@ -191,8 +191,8 @@ describe('document — écritures', () => {
   });
 
   test('updateDocumentById : findByIdAndUpdate(id, update, opts)', () => {
-    repo.updateDocumentById('d1', { $set: { title: 'y' } }, { new: true, session: 'S' });
-    expect(Document.findByIdAndUpdate).toHaveBeenCalledWith('d1', { $set: { title: 'y' } }, { new: true, session: 'S' });
+    repo.updateDocumentById('d1', { $set: { title: 'y' } }, { returnDocument: 'after', session: 'S' });
+    expect(Document.findByIdAndUpdate).toHaveBeenCalledWith('d1', { $set: { title: 'y' } }, { returnDocument: 'after', session: 'S' });
   });
 
   test('incrementDownloadCount : $inc downloadCount atomique', () => {
@@ -405,7 +405,7 @@ describe('document share (liens signés)', () => {
     expect(DocumentShare.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: 's1', revoked: false, expiresAt: { $gt: now }, downloadCount: { $lt: 3 } },
       { $inc: { downloadCount: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     );
   });
 
@@ -419,10 +419,10 @@ describe('document share (liens signés)', () => {
     expect(DocumentShare.findByIdAndUpdate).toHaveBeenCalledWith('s1', { $push: { accessedIps: '1.2.3.4' } });
   });
 
-  test('revokeShare : findOneAndUpdate(filter, payload, {new:true})', () => {
+  test('revokeShare : findOneAndUpdate(filter, payload, {returnDocument after})', () => {
     const payload = { revoked: true, revokedAt: new Date(0), revokedBy: 'u1' };
     repo.revokeShare({ _id: 's1', revoked: false }, payload);
-    expect(DocumentShare.findOneAndUpdate).toHaveBeenCalledWith({ _id: 's1', revoked: false }, payload, { new: true });
+    expect(DocumentShare.findOneAndUpdate).toHaveBeenCalledWith({ _id: 's1', revoked: false }, payload, { returnDocument: 'after' });
   });
 
   test('listShares : select(-tokenHash)+sort createdAt desc+lean (hash jamais exposé)', () => {

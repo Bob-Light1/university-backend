@@ -17,7 +17,7 @@ const UserPreferences = require('./models/userPreferences.model');
 // skips validators by default, which would otherwise let an invalid `theme`
 // or `preferredLocale` slip through (the controller validates them too, but
 // this is the model-level last line of defense).
-const UPSERT_OPTS = { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true };
+const UPSERT_OPTS = { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, runValidators: true };
 
 /**
  * Runs an upsert, transparently absorbing the unique-index race.

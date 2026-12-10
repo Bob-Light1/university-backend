@@ -310,18 +310,12 @@ partnerSchema.virtual('referralLink').get(function () {
 
 // ── PRE-SAVE ──────────────────────────────────────────────────────────────────
 
-partnerSchema.pre('save', async function (next) {
-  try {
-    if (this.email) this.email = this.email.toLowerCase().trim();
+partnerSchema.pre('save', async function () {
+  if (this.email) this.email = this.email.toLowerCase().trim();
 
-    if (this.isModified('password')) {
-      const salt    = await bcrypt.genSalt(SALT_ROUNDS);
-      this.password = await bcrypt.hash(this.password, salt);
-    }
-
-    next();
-  } catch (err) {
-    next(err);
+  if (this.isModified('password')) {
+    const salt    = await bcrypt.genSalt(SALT_ROUNDS);
+    this.password = await bcrypt.hash(this.password, salt);
   }
 });
 

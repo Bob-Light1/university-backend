@@ -379,8 +379,10 @@ presentation of the ERP home, sign-in and activation pages and the portal landin
 the showcase contract of 2026-12-04 is unchanged. New frontend dependencies: `three`
 (lazy, behind the gate), Inter and IBM Plex Sans Arabic (Fontsource, `font-display: optional`).
 Open: mobile home total blocking time +280 ms against the previous page under CPU × 4
-(owner trade-off), native-speaker review of the rewritten copy, three pre-existing portal
-`cross-spawn` advisories (dev path), seven backend advisories published after the 2026-12-05 pass.
+(owner trade-off), native-speaker review of the rewritten copy. The pre-existing dependency
+advisories (three portal `cross-spawn`, seven backend) are patched on separate branches on
+2026-12-10 — portal `fix/cross-spawn-advisories`, backend `fix/mongodb-driver-advisories`
+(Mongoose 9 major upgrade, `CLAUDE.md` §8.1).
 
 ### Approved presentation work — 2026-12-04
 

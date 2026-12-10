@@ -22,7 +22,7 @@ const claim = (jobId) =>
   PrintJob.findOneAndUpdate(
     { _id: jobId, status: 'PENDING' },
     { $set: { status: 'PROCESSING', startedAt: new Date(), workerClaimedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean();
 
 const pushSuccess = (jobId, result) =>
@@ -54,7 +54,7 @@ const touchProcessing = (jobId) =>
   PrintJob.findOneAndUpdate(
     { _id: jobId, status: 'PROCESSING' },
     { $set: { workerClaimedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('status').lean();
 
 /**

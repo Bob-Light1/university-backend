@@ -3,6 +3,7 @@
 /** @file audit-event.model.js @description Permanent immutable post-publication mutation events. */
 const mongoose = require('mongoose');
 const protectAuditDeletions = require('../../../shared/lib/protect-audit-deletions');
+const { mandatory } = require('../../../shared/lib/mandatory-middleware');
 const { ACTION, SCOPE, ACTOR, ERROR, ENTITY_MODULE, auditError } = require('../audit.constants');
 const { validateEvent } = require('../audit.validation');
 const { Schema } = mongoose;
@@ -42,35 +43,41 @@ function refuseExistingSave() {
   if (!this.isNew) throw auditError(ERROR.IMMUTABLE);
 }
 
-schema.pre('validate', function () { validateEvent(this.toObject()); });
-schema.pre('save', function () {
+// Every guard is mandatory: `{ middleware: false }` must not switch the ledger's
+// immutability or event validation off (see shared/lib/mandatory-middleware.js).
+schema.pre('validate', mandatory(function () { validateEvent(this.toObject()); }));
+schema.pre('save', mandatory(function () {
   refuseExistingSave.call(this);
   validateEvent(this.toObject());
-});
-schema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'], function () {
+}));
+schema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'], mandatory(function () {
   throw auditError(ERROR.IMMUTABLE);
-});
-schema.pre('updateOne', { document: true, query: false }, function () { throw auditError(ERROR.IMMUTABLE); });
-schema.pre('aggregate', function () {
+}));
+schema.pre('updateOne', { document: true, query: false }, mandatory(function () { throw auditError(ERROR.IMMUTABLE); }));
+schema.pre('aggregate', mandatory(function () {
   if (this.pipeline().some(stage => Object.hasOwn(stage, '$merge') || Object.hasOwn(stage, '$out'))) {
     throw auditError(ERROR.IMMUTABLE);
   }
-});
+}));
 schema.plugin(protectAuditDeletions, { errorFactory: () => auditError(ERROR.IMMUTABLE) });
 
-schema.pre('insertMany', function (next, docs, options) {
-  try {
-    if (options?.lean) throw auditError(ERROR.INVALID_EVENT);
-    docs.forEach(doc => validateEvent(doc instanceof mongoose.Document ? doc.toObject() : doc));
-    next();
-  } catch (error) { next(error); }
-});
-schema.pre('bulkWrite', function (next, operations) {
-  try {
-    if (operations.some(op => Object.keys(op).length !== 1 || !op.insertOne)) throw auditError(ERROR.IMMUTABLE);
-    operations.forEach(op => validateEvent(op.insertOne.document));
-    next();
-  } catch (error) { next(error); }
-});
+schema.pre('insertMany', mandatory(function (docs) {
+  docs.forEach(doc => validateEvent(doc instanceof mongoose.Document ? doc.toObject() : doc));
+}));
+schema.pre('bulkWrite', mandatory(function (operations) {
+  if (operations.some(op => Object.keys(op).length !== 1 || !op.insertOne)) throw auditError(ERROR.IMMUTABLE);
+  operations.forEach(op => validateEvent(op.insertOne.document));
+}));
 
-module.exports = mongoose.model('AuditEvent', schema);
+const AuditEvent = mongoose.model('AuditEvent', schema);
+
+// A lean insertMany skips casting, defaults and timestamps. Mongoose 9 hands the
+// insertMany hook the documents only, not the call's options, so the refusal sits on
+// the model itself.
+const insertMany = AuditEvent.insertMany;
+AuditEvent.insertMany = function insertManyRefusingLean(docs, options) {
+  if (options?.lean) return Promise.reject(auditError(ERROR.INVALID_EVENT));
+  return insertMany.call(this, docs, options);
+};
+
+module.exports = AuditEvent;

@@ -142,14 +142,9 @@ staffSchema.virtual('fullName').get(function () {
 });
 
 // ─── Pre-save: hash password ──────────────────────────────────────────────────
-staffSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  try {
-    this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
-    next();
-  } catch (err) {
-    next(err);
-  }
+staffSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
 });
 
 // ─── Instance method ──────────────────────────────────────────────────────────

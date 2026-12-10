@@ -99,7 +99,7 @@ const create = (data) => Department.create(data);
  * @returns {Promise<Object|null>}
  */
 const updateById = (id, updates) =>
-  Department.findByIdAndUpdate(id, updates, { new: true, runValidators: true })
+  Department.findByIdAndUpdate(id, updates, { returnDocument: 'after', runValidators: true })
     .populate(...POP_CAMPUS_BASIC).populate(...POP_HEAD_BASIC).lean();
 
 /**

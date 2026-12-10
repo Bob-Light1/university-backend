@@ -395,14 +395,13 @@ campusSchema.virtual('fullLocation').get(function () {
 
 // **PRE-SAVE MIDDLEWARE**
 // Ensure email and campus_number are lowercase
-campusSchema.pre('save', function (next) {
+campusSchema.pre('save', function () {
   if (this.email) {
     this.email = this.email.toLowerCase().trim();
   }
   if (this.campus_number) {
     this.campus_number = this.campus_number.toUpperCase().trim();
   }
-  next();
 });
 
 // **METHODS**

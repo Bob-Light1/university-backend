@@ -300,6 +300,9 @@ updates are blocked. Both schemas install the shared
 and instance deletion, plus entire bulk batches containing a deletion. On the
 pre-patch Mongoose 8.24.4, an instance deletion already reached the query guard;
 bulk deletion bypassed individual operation hooks and required its own guard.
+Since Mongoose 9.2 a caller can skip every application hook with
+`{ middleware: false }`, so these guards — and `AuditEvent`'s — are declared through
+`shared/lib/mandatory-middleware.js`, which keeps them running (§8.1, 2026-12-10).
 The [row-8 note](docs/architecture/features/cross-module-audit.md) records the
 permanent-retention decision and remaining shared-journal work.
 
@@ -457,7 +460,7 @@ Three named entries stand today. **GHSA-jmr9-qjv8-65gv** and **GHSA-7pqw-9j4j-h8
 `@puppeteer/browsers` 3.x, which is ESM-only and needs Node ≥ 22.12, as is every `puppeteer-core`
 built on it — and `require('puppeteer-core')` against v25 throws under CommonJS and under Jest.
 `puppeteer-core` therefore stays on the 24.x line. Clearing it is a runtime migration; see also
-`engines.node` (`20.x`, and Node 20 is past end of life).
+`engines.node` (`>=20.19.0 <21` since the Mongoose 9 upgrade, and Node 20 is past end of life).
 
 The second advisory has no patched `extract-zip` release as of 2026-09-19. Its
 reachability was rechecked against both PDF services and the installed browser
@@ -510,7 +513,70 @@ floods pings and stops reading; the patched client must drop it) and the existin
 eslint/jest, so no Linux run can observe the defect: the gate itself is its check.
 No exception was added; the three named ones are unchanged.
 
-**`package.json` carries six `overrides`, all load-bearing** — none is cosmetic:
+The 2026-12-10 dependency pass clears seven advisories published 2026-10-30 →
+2026-12-08, and it is a **major** upgrade: the critical driver advisory has no 6.x
+fix, and every Mongoose 8 release pins `mongodb ~6.20`.
+- Mongoose 8.24.12 → 9.13.4, MongoDB driver 6.20.0 → 7.9.1 (bson 7, mquery 6,
+  kareem 3): GHSA-qmhq-mh7j-xr7c (critical — a crafted SRV target redirected a
+  `mongodb+srv://` deployment, the form `.env` uses, to a host the attacker owns) and
+  GHSA-77w5-j825-v4qm (a timed-out write left its reply for the next operation; only
+  with `timeoutMS`, which nothing here sets and the fixed driver ignores).
+  `mongodb-memory-server` now shares the same driver copy.
+- `unzipper` 0.10.14 → 0.12.5 through a new `exceljs → unzipper` override
+  (GHSA-2756-j7rr-9464, Zip Slip by sibling prefix), reached only through exceljs's
+  streaming reader, which the application does not use. The 0.12 line also drops
+  `fstream` → `rimraf` → `glob@7`: the four `glob`/`minimatch` moderates
+  (GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g, GHSA-g3hv-75wg-m249,
+  GHSA-c859-jr93-m5j4) blocked only because they sat under that high chain; they
+  remain as moderates under Jest, below the gate.
+
+What Mongoose 9 changed here — each pinned by a test seen red first:
+- **Pre middleware no longer receives `next`**; its first argument is now the
+  operation's own (save options, insertMany documents, bulkWrite operations). Twenty
+  Mongoose 8 hooks would have thrown "next is not a function" on every save of their
+  model (passwords, references, fee status…), and no unit test noticed: they mock
+  `save()`. `tests/unit/mongoose-middleware-contract.test.js` scans every application
+  pre hook on disk.
+- **`{ middleware: false }` (9.2+) skips every application hook.** The audit ledgers'
+  guards are declared through `shared/lib/mandatory-middleware.js`, which marks them as
+  Mongoose built-ins; `audit-deletion-guards.test.js` and `audit-journal.test.js`
+  replay every refused operation with both skip forms.
+- **An update pipeline (an array as the update) is refused unless the call sets
+  `updatePipeline: true`.** The only one here — the failed-login counter,
+  `session.repository.recordFailure` — threw on every wrong password: an error instead
+  of a 401, and no failure counted toward the lockout. Its service suite mocks the
+  repository; `npm run test:auth-session` caught it, and
+  `tests/unit/session.repository.test.js` now builds the real query.
+- `insertMany` hooks no longer see the call's options: `AuditEvent`'s lean refusal
+  moved onto the model.
+- Array schema types expose `embeddedSchemaType`, not `caster`: the hard-delete
+  reference-coverage check had silently stopped seeing array references
+  (`Class.students`…). It now asserts one, and loads models through
+  `tests/helpers/model-files.js`.
+- `new` / `returnOriginal` print a warning on **every** call: 108 options rewritten to
+  `returnDocument: 'after' | 'before'`.
+- **Driver 7 loads `os` through a dynamic `import()`, which Jest's module sandbox
+  refuses**: a Jest test that connects gets its handshake rejected with "Missing
+  required sub-document 'driver'". Connect from a child process or a journey script.
+- Node ≥ 20.19 (`engines.node`).
+
+Also changed, observed rather than pinned: **bson 7 refuses a number as an ObjectId**.
+`isValidObjectId(123456789012)` used to be `true` and cast to a freshly generated id (a
+confident 404, course lesson 10.3 finding ⑦); it is now `false`, so the controller guards
+answer 400. An object `{ id: '<24 hex>' }` still passes and casts to the id it wraps.
+`validateSync()` is deprecated and warns on every call; the two test callers use `validate()`.
+The other entries of the official 8 → 9 guide were checked against the code and need
+nothing: no `doValidate`, custom-method hooks, `isAsync`/callback middleware,
+`promiseOrCallback`, UUID paths, boolean `skipId`, `$geoWithin`, `useDb` options or
+subdocument `deleteOne` hooks; `scripts/lib/index-plan.js` strips a `background` index
+option Mongoose no longer adds.
+
+Real-library regressions: `mongodb-driver-dependency.test.js` (DNS-stubbed SRV probe
+with a live positive control; `timeoutMS` against an in-memory server) and
+`unzipper-dependency.test.js` (sibling-prefix extraction; exceljs streaming reader).
+No exception was added; the three named ones are unchanged.
+
+**`package.json` carries seven `overrides`, all load-bearing** — none is cosmetic:
 - `proxy-addr: ^2.0.8` — patches GHSA-jqcg-44mw-7w3h in Express proxy trust; preserves normal loopback trust and rejects spoofing through incorrectly mapped IPv6 subnets.
 - `source-map-js: ^1.2.2` — patches GHSA-68fv-2mgg-jv7q on the sanitize-html/PostCSS path.
 - `uuid: ^11.1.1` — `exceljs` 4.4.0 (latest) pins the vulnerable `uuid@^8`. It calls only `v4`,
@@ -529,6 +595,10 @@ No exception was added; the three named ones are unchanged.
   GHSA-r4jh-29pc-gfqr in the transitive Puppeteer proxy chain. Node 20/CommonJS remain supported. The real loopback
   `tests/integration/ftp-dependency.test.js` covers get-uri's listing-metadata
   fallback and download; no new advisory exception is added.
+- `exceljs → unzipper: ^0.12.4` — `exceljs` 4.4.0 (latest) pins `unzipper@^0.10.11`,
+  vulnerable to GHSA-2756-j7rr-9464. Only its streaming `WorkbookReader` uses unzipper
+  (`Parse({ forceStream })`, unchanged in 0.12); `tests/integration/unzipper-dependency.test.js`
+  reads a real workbook through it and pins the sibling-prefix refusal.
 
 Most unit tests mock `cloudinary`, `nodemailer`, `sharp` and `puppeteer-core`, so they stay green through
 a broken upgrade of any of them. `optimizeImage()` is the sharpest case: it ends in

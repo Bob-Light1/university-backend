@@ -187,7 +187,7 @@ const upsertTeacherScheduleMirror = (studentScheduleRef, setPayload, reference) 
   TeacherSchedule.findOneAndUpdate(
     { studentScheduleRef },
     { $set: setPayload, $setOnInsert: { reference } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
 
 /** Upsert of a TeacherSchedule entry by reference (exams mirror). */
@@ -195,7 +195,7 @@ const upsertTeacherScheduleByReference = (reference, fields) =>
   TeacherSchedule.findOneAndUpdate(
     { reference },
     { $set: fields },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
 /** Update of a TeacherSchedule entry by reference. */

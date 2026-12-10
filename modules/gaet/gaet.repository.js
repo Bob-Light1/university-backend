@@ -82,13 +82,13 @@ const upsert = (campusFilter, academicYear, semester, $set) =>
   GaetConstraint.findOneAndUpdate(
     { ...campusFilter, academicYear, semester },
     { $set },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
   );
 
 /**
  * Atomically claims the constraint for generation (switches to GENERATING if
  * it is neither GENERATING nor PUBLISHED). Returns the doc BEFORE the update
- * (new:false) — or null if no match.
+ * (returnDocument: 'before') — or null if no match.
  */
 const claimForGeneration = (campusFilter, academicYear, semester) =>
   GaetConstraint.findOneAndUpdate(
@@ -97,7 +97,7 @@ const claimForGeneration = (campusFilter, academicYear, semester) =>
       status: { $nin: [GAET_STATUS.GENERATING, GAET_STATUS.PUBLISHED] },
     },
     { $set: { status: GAET_STATUS.GENERATING, generatingStartedAt: new Date() } },
-    { new: false },
+    { returnDocument: 'before' },
   );
 
 /** Restores the status + clears generatingStartedAt (pre-flight failure). */
@@ -134,7 +134,7 @@ const markPublished = (id, publishedBy) =>
  * Atomically claims a generated (unpublished) timetable for publication.
  *
  * Transitions GENERATED | PARTIALLY_GENERATED → PUBLISHED in a single
- * findOneAndUpdate and returns the document BEFORE the update (new:false) so
+ * findOneAndUpdate and returns the document BEFORE the update (returnDocument: 'before') so
  * the caller still has the full courseRequirements / generatedSessions payload
  * needed to materialise the schedule. Returns null when the current status
  * does not allow publication — which also makes the endpoint idempotent under
@@ -149,7 +149,7 @@ const claimForPublish = (id, campusFilter, publishedBy) =>
       status: { $in: [GAET_STATUS.GENERATED, GAET_STATUS.PARTIALLY_GENERATED] },
     },
     { $set: { status: GAET_STATUS.PUBLISHED, publishedAt: new Date(), publishedBy } },
-    { new: false },
+    { returnDocument: 'before' },
   ).lean({ virtuals: true });
 
 /**
@@ -164,7 +164,7 @@ const restorePublishStatus = (id, originalStatus) =>
 
 /**
  * Atomically cancels a generated (unpublished) timetable. Returns the updated
- * doc (new:true), or null if the current state does not allow it.
+ * doc (returnDocument: 'after'), or null if the current state does not allow it.
  */
 const cancel = (id, campusFilter) =>
   GaetConstraint.findOneAndUpdate(
@@ -182,7 +182,7 @@ const cancel = (id, campusFilter) =>
         generatingStartedAt: null,
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
 
 /**

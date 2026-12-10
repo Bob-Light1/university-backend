@@ -206,7 +206,7 @@ const gradeSubmission = async (req, res) => {
             status:    'GRADED',
             updatedBy: req.user.id,
           },
-          { new: true, runValidators: true }
+          { returnDocument: 'after', runValidators: true }
         )
       : await repo.createGrading({
           schoolCampus:  campusFilter.schoolCampus || session.schoolCampus,
@@ -262,7 +262,7 @@ const updateGrading = async (req, res) => {
     const updates = { updatedBy: req.user.id };
     ALLOWED.forEach((f) => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
 
-    const updated = await repo.updateGradingById(id, updates, { new: true, runValidators: true });
+    const updated = await repo.updateGradingById(id, updates, { returnDocument: 'after', runValidators: true });
     return sendSuccess(res, 200, 'Grading updated.', updated);
   } catch (err) {
     console.error('❌ updateGrading:', err);
@@ -294,7 +294,7 @@ const assignSecondGrader = async (req, res) => {
     const updated = await repo.updateGradingById(
       id,
       { secondGrader: teacherId, updatedBy: req.user.id },
-      { new: true }
+      { returnDocument: 'after' }
     );
     return sendSuccess(res, 200, 'Second grader assigned.', updated);
   } catch (err) {
@@ -331,7 +331,7 @@ const submitSecondGrade = async (req, res) => {
     const updated = await repo.updateGradingById(
       id,
       { secondScore, status: 'DOUBLE_GRADED', updatedBy: req.user.id },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     return sendSuccess(res, 200, 'Second grade submitted.', updated);
   } catch (err) {
@@ -367,7 +367,7 @@ const mediate = async (req, res) => {
     const updated = await repo.updateGradingById(
       id,
       { mediatorScore, status: 'MEDIATED', updatedBy: req.user.id },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     return sendSuccess(res, 200, 'Mediation complete.', updated);
   } catch (err) {

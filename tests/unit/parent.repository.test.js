@@ -73,7 +73,7 @@ describe('crud', () => {
     const [filter, update, opts] = Parent.findOneAndUpdate.mock.calls[0];
     expect(filter).toEqual({ _id: 'p1', schoolCampus: 'c1', status: { $ne: 'archived' } });
     expect(update).toEqual({ $set: { status: 'suspended' } });
-    expect(opts).toEqual({ new: true });
+    expect(opts).toEqual({ returnDocument: 'after' });
   });
 
   test('restoreScoped : ne cible que les archivés', async () => {

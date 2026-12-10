@@ -82,7 +82,7 @@ describe('paginate', () => {
 describe('écritures', () => {
   test('updateById utilise findByIdAndUpdate { new, runValidators }', async () => {
     await repo.updateById('dep1', { name: 'X' });
-    expect(Department.findByIdAndUpdate).toHaveBeenCalledWith('dep1', { name: 'X' }, { new: true, runValidators: true });
+    expect(Department.findByIdAndUpdate).toHaveBeenCalledWith('dep1', { name: 'X' }, { returnDocument: 'after', runValidators: true });
   });
 
   test('setStatus introuvable → null', async () => {

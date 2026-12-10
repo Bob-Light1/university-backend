@@ -74,12 +74,12 @@ describe('staff.repository', () => {
     expect(Staff.find).toHaveBeenCalledWith({ schoolCampus: 'c1', status: { $ne: 'archived' }, subRole: 'r1' });
   });
 
-  test('setStatusScoped : findOneAndUpdate $set status new:true', async () => {
+  test('setStatusScoped : findOneAndUpdate $set status returnDocument after', async () => {
     await staffRepo.setStatusScoped({ _id: 's1', schoolCampus: 'c1' }, 'archived');
     const [filter, update, opts] = Staff.findOneAndUpdate.mock.calls[0];
     expect(filter).toEqual({ _id: 's1', schoolCampus: 'c1' });
     expect(update).toEqual({ $set: { status: 'archived' } });
-    expect(opts).toEqual({ new: true });
+    expect(opts).toEqual({ returnDocument: 'after' });
   });
 
   test('isRoleInUse : Staff.exists { subRole }', async () => {
@@ -115,11 +115,11 @@ describe('staffRole.repository', () => {
     expect(StaffRole.findOne).toHaveBeenCalledWith({ _id: 'r1' });
   });
 
-  test('setActive : findByIdAndUpdate isActive new:true', async () => {
+  test('setActive : findByIdAndUpdate isActive returnDocument after', async () => {
     await staffRoleRepo.setActive('r1', false);
     const [id, update, opts] = StaffRole.findByIdAndUpdate.mock.calls[0];
     expect(id).toBe('r1');
     expect(update).toEqual({ $set: { isActive: false } });
-    expect(opts).toEqual({ new: true });
+    expect(opts).toEqual({ returnDocument: 'after' });
   });
 });

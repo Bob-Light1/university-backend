@@ -524,61 +524,55 @@ ResultSchema.pre('save', async function () {
  * This hook replicates the relevant pre('save') logic for each inserted doc.
  * GradingScale lookups are memoised so a class sharing one scale costs one query.
  */
-ResultSchema.pre('insertMany', async function (next, docs) {
-  try {
-    if (!Array.isArray(docs) || docs.length === 0) return next();
+ResultSchema.pre('insertMany', async function (docs) {
+  if (!Array.isArray(docs) || docs.length === 0) return;
 
-    const { GradingScale } = require('./grading-scale.model');
-    const scaleCache = new Map();
+  const { GradingScale } = require('./grading-scale.model');
+  const scaleCache = new Map();
 
-    for (const doc of docs) {
-      // 1. Atomic unique reference (mirrors pre('save'))
-      if (!doc.reference) {
-        doc.reference = await nextResultRef(new Date().getFullYear());
-      }
-
-      // 2. examAttendance / score consistency — an absent student scores 0
-      if (doc.examAttendance === 'absent' && doc.score !== 0) {
-        doc.score = 0;
-      }
-
-      // 3. Score normalized to 20
-      if (doc.score != null && doc.maxScore) {
-        doc.normalizedScore = parseFloat(((doc.score / doc.maxScore) * 20).toFixed(2));
-      }
-
-      // 4. gradeBand + isRetakeEligible resolution from GradingScale
-      if (doc.gradingScale) {
-        const key = doc.gradingScale.toString();
-        if (!scaleCache.has(key)) {
-          try {
-            scaleCache.set(key, await GradingScale.findById(doc.gradingScale).lean());
-          } catch {
-            scaleCache.set(key, null);
-          }
-        }
-        const scale = scaleCache.get(key);
-        if (scale && doc.maxScore) {
-          const scoreInScale = parseFloat(((doc.score / doc.maxScore) * scale.maxScore).toFixed(4));
-          const band = scale.bands.find((b) => scoreInScale >= b.min && scoreInScale <= b.max);
-          doc.gradeBand = band
-            ? {
-                label:       band.label,
-                letterGrade: band.letterGrade || null,
-                gpa:         band.gpa         ?? null,
-                ectsGrade:   band.ectsGrade   || null,
-                ectsCredits: band.ectsCredits ?? null,
-                color:       band.color        || null,
-              }
-            : null;
-          doc.isRetakeEligible = scoreInScale < scale.passMark;
-        }
-      }
+  for (const doc of docs) {
+    // 1. Atomic unique reference (mirrors pre('save'))
+    if (!doc.reference) {
+      doc.reference = await nextResultRef(new Date().getFullYear());
     }
 
-    next();
-  } catch (err) {
-    next(err);
+    // 2. examAttendance / score consistency — an absent student scores 0
+    if (doc.examAttendance === 'absent' && doc.score !== 0) {
+      doc.score = 0;
+    }
+
+    // 3. Score normalized to 20
+    if (doc.score != null && doc.maxScore) {
+      doc.normalizedScore = parseFloat(((doc.score / doc.maxScore) * 20).toFixed(2));
+    }
+
+    // 4. gradeBand + isRetakeEligible resolution from GradingScale
+    if (doc.gradingScale) {
+      const key = doc.gradingScale.toString();
+      if (!scaleCache.has(key)) {
+        try {
+          scaleCache.set(key, await GradingScale.findById(doc.gradingScale).lean());
+        } catch {
+          scaleCache.set(key, null);
+        }
+      }
+      const scale = scaleCache.get(key);
+      if (scale && doc.maxScore) {
+        const scoreInScale = parseFloat(((doc.score / doc.maxScore) * scale.maxScore).toFixed(4));
+        const band = scale.bands.find((b) => scoreInScale >= b.min && scoreInScale <= b.max);
+        doc.gradeBand = band
+          ? {
+              label:       band.label,
+              letterGrade: band.letterGrade || null,
+              gpa:         band.gpa         ?? null,
+              ectsGrade:   band.ectsGrade   || null,
+              ectsCredits: band.ectsCredits ?? null,
+              color:       band.color        || null,
+            }
+          : null;
+        doc.isRetakeEligible = scoreInScale < scale.passMark;
+      }
+    }
   }
 });
 

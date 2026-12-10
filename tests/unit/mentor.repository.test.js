@@ -71,19 +71,19 @@ describe('paginate', () => {
 });
 
 describe('écritures scoped', () => {
-  test('setStatusScoped : findOneAndUpdate $set status, new:true', async () => {
+  test('setStatusScoped : findOneAndUpdate $set status, returnDocument after', async () => {
     await repo.setStatusScoped({ _id: 'm1', schoolCampus: 'c1' }, 'archived');
     const [filter, update, opts] = Mentor.findOneAndUpdate.mock.calls[0];
     expect(filter).toEqual({ _id: 'm1', schoolCampus: 'c1' });
     expect(update).toEqual({ $set: { status: 'archived' } });
-    expect(opts).toEqual({ new: true });
+    expect(opts).toEqual({ returnDocument: 'after' });
   });
 
   test('updateScoped : $set body + runValidators', async () => {
     await repo.updateScoped({ _id: 'm1' }, { firstName: 'X' });
     const [, update, opts] = Mentor.findOneAndUpdate.mock.calls[0];
     expect(update).toEqual({ $set: { firstName: 'X' } });
-    expect(opts).toEqual({ new: true, runValidators: true });
+    expect(opts).toEqual({ returnDocument: 'after', runValidators: true });
   });
 
   // NOTE: l'attribution mentor↔étudiant ne s'écrit plus ici — Student.mentor est

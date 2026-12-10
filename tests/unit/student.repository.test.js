@@ -168,14 +168,14 @@ describe('schedule', () => {
     expect(q.limit).toHaveBeenCalledWith(8);
   });
 
-  test('softDeleteScheduleSession : findOneAndUpdate scopé { isDeleted:false + campus } → isDeleted:true, new:true', async () => {
+  test('softDeleteScheduleSession : findOneAndUpdate scopé { isDeleted:false + campus } → isDeleted:true, returnDocument after', async () => {
     await repo.softDeleteScheduleSession('x1', { schoolCampus: 'c1' }, 'actor1');
     const [filter, update, opts] = StudentSchedule.findOneAndUpdate.mock.calls[0];
     expect(filter).toEqual({ _id: 'x1', isDeleted: false, schoolCampus: 'c1' });
     expect(update.isDeleted).toBe(true);
     expect(update.deletedBy).toBe('actor1');
     expect(update.deletedAt).toBeInstanceOf(Date);
-    expect(opts).toEqual({ new: true });
+    expect(opts).toEqual({ returnDocument: 'after' });
   });
 
   test('detectScheduleConflicts : délègue à la statique detectConflicts', async () => {

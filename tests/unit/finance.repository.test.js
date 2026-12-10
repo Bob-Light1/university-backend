@@ -137,7 +137,7 @@ describe('claimFeeForPreDueReminder', () => {
       'remindersSent.kind': { $ne: 'due_in_3d' },
     });
     expect(update).toEqual({ $push: { remindersSent: { kind: 'due_in_3d', sentAt: NOW } } });
-    expect(options).toEqual({ new: true });
+    expect(options).toEqual({ returnDocument: 'after' });
   });
 
   test('LE piège du §6 : la réclamation avant échéance n\'écrit NI lastRemindedAt NI reminderCount', async () => {

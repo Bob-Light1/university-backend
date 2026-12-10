@@ -148,9 +148,9 @@ describe('exam — ExamSession écritures', () => {
     expect(ExamSession.findByIdAndUpdate).toHaveBeenCalledWith('s1', { isDeleted: true, updatedBy: 'u1' });
   });
 
-  test('applySessionTransition : $set + new:true', () => {
+  test('applySessionTransition : $set + returnDocument after', () => {
     repo.applySessionTransition('s1', { status: 'ONGOING' });
-    expect(ExamSession.findByIdAndUpdate).toHaveBeenCalledWith('s1', { $set: { status: 'ONGOING' } }, { new: true });
+    expect(ExamSession.findByIdAndUpdate).toHaveBeenCalledWith('s1', { $set: { status: 'ONGOING' } }, { returnDocument: 'after' });
   });
 
   test('setSessionStatus : pose un statut brut', () => {
@@ -193,12 +193,12 @@ describe('exam — ExamEnrollment', () => {
     expect(popArg.populate).toEqual({ path: 'subject', select: 'subject_name' });
   });
 
-  test('updateEnrollmentById : $set + new:true + populate student', () => {
+  test('updateEnrollmentById : $set + returnDocument after + populate student', () => {
     const q = ExamEnrollment.findByIdAndUpdate();
     ExamEnrollment.findByIdAndUpdate.mockClear();
     ExamEnrollment.findByIdAndUpdate.mockReturnValue(q);
     repo.updateEnrollmentById('e1', { seatNumber: 12 });
-    expect(ExamEnrollment.findByIdAndUpdate).toHaveBeenCalledWith('e1', { $set: { seatNumber: 12 } }, { new: true });
+    expect(ExamEnrollment.findByIdAndUpdate).toHaveBeenCalledWith('e1', { $set: { seatNumber: 12 } }, { returnDocument: 'after' });
     expect(q.populate).toHaveBeenCalledWith('student', 'firstName lastName matricule');
   });
 
@@ -275,8 +275,8 @@ describe('exam — ExamGrading', () => {
   });
 
   test('updateGradingById : $set, opts transmis tels quels', () => {
-    repo.updateGradingById('g1', { score: 15 }, { new: true, runValidators: true });
-    expect(ExamGrading.findByIdAndUpdate).toHaveBeenCalledWith('g1', { $set: { score: 15 } }, { new: true, runValidators: true });
+    repo.updateGradingById('g1', { score: 15 }, { returnDocument: 'after', runValidators: true });
+    expect(ExamGrading.findByIdAndUpdate).toHaveBeenCalledWith('g1', { $set: { score: 15 } }, { returnDocument: 'after', runValidators: true });
   });
 
   test('updateGradingById : opts par défaut {} (propagation de score d\'appel, sans validateurs)', () => {
@@ -328,9 +328,9 @@ describe('exam — ExamAppeal', () => {
     expect(ExamAppeal.findOne).toHaveBeenCalledWith({ grading: 'g1', student: 'st1', isDeleted: false });
   });
 
-  test('updateAppealById : $set + new:true', () => {
+  test('updateAppealById : $set + returnDocument after', () => {
     repo.updateAppealById('a1', { status: 'UNDER_REVIEW' });
-    expect(ExamAppeal.findByIdAndUpdate).toHaveBeenCalledWith('a1', { $set: { status: 'UNDER_REVIEW' } }, { new: true });
+    expect(ExamAppeal.findByIdAndUpdate).toHaveBeenCalledWith('a1', { $set: { status: 'UNDER_REVIEW' } }, { returnDocument: 'after' });
   });
 
   test('updateAppealByIdPopulated : $set + populate student/grading', () => {
@@ -338,7 +338,7 @@ describe('exam — ExamAppeal', () => {
     ExamAppeal.findByIdAndUpdate.mockClear();
     ExamAppeal.findByIdAndUpdate.mockReturnValue(q);
     repo.updateAppealByIdPopulated('a1', { status: 'RESOLVED' });
-    expect(ExamAppeal.findByIdAndUpdate).toHaveBeenCalledWith('a1', { $set: { status: 'RESOLVED' } }, { new: true });
+    expect(ExamAppeal.findByIdAndUpdate).toHaveBeenCalledWith('a1', { $set: { status: 'RESOLVED' } }, { returnDocument: 'after' });
     expect(q.populate).toHaveBeenCalledWith('grading', 'normalizedScore finalScore');
   });
 });
@@ -397,7 +397,7 @@ describe('exam — AnalyticsSnapshot', () => {
     expect(ExamAnalyticsSnapshot.findOneAndUpdate).toHaveBeenCalledWith(
       { examSession: 's1' },
       { $set: { mean: 12 } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   });
 

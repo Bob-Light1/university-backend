@@ -137,7 +137,7 @@ const updateOwnProfile = (id, campusId, updates) =>
   Partner.findOneAndUpdate(
     { _id: id, schoolCampus: campusId },
     { $set: updates },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).select(SAFE).lean({ virtuals: true });
 
 /** Updates the profile image. */
@@ -145,7 +145,7 @@ const updateOwnProfileImage = (id, campusId, profileImage) =>
   Partner.findOneAndUpdate(
     { _id: id, schoolCampus: campusId },
     { $set: { profileImage } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('_id firstName lastName profileImage').lean({ virtuals: true });
 
 // ── PARTNER : CRUD back-office ────────────────────────────────────────────────
@@ -185,7 +185,7 @@ const updatePartnerScoped = (id, campusFilter, updates) =>
   Partner.findOneAndUpdate(
     { _id: id, ...campusFilter },
     { $set: updates },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).select(SAFE).lean({ virtuals: true });
 
 /** Changes the status of a scoped partner. */
@@ -193,7 +193,7 @@ const setPartnerStatusScoped = (id, campusFilter, status) =>
   Partner.findOneAndUpdate(
     { _id: id, ...campusFilter },
     { $set: { status } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select(SAFE).lean({ virtuals: true });
 
 /** Restores an archived partner (status archived → active). */
@@ -201,7 +201,7 @@ const restorePartnerScoped = (id, campusFilter) =>
   Partner.findOneAndUpdate(
     { _id: id, ...campusFilter, status: 'archived' },
     { $set: { status: 'active' } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select(SAFE).lean({ virtuals: true });
 
 /** Partner export (filter already built). */
@@ -265,7 +265,7 @@ const applyLeadStatus = (id, campusFilter, status, historyEntry) =>
   PartnerLead.findOneAndUpdate(
     { _id: id, honeypotTripped: false, ...campusFilter },
     { $set: { status }, $push: { statusHistory: historyEntry } },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean({ virtuals: true });
 
 /** Updates fields of a lead, optional history recording (dedup / opt-in). */
@@ -416,7 +416,7 @@ const findCommissionScoped = (id, campusFilter) =>
 
 /** Applies fields to a scoped commission (transition validated by the caller). */
 const updateCommissionScoped = (id, campusFilter, set) =>
-  PartnerCommission.findOneAndUpdate({ _id: id, ...campusFilter }, { $set: set }, { new: true }).lean();
+  PartnerCommission.findOneAndUpdate({ _id: id, ...campusFilter }, { $set: set }, { returnDocument: 'after' }).lean();
 
 /** Commission export (filter already built, partner + lead populated). */
 const listCommissionsForExport = (filter) =>
@@ -476,7 +476,7 @@ const findApplicationScoped = (id, campusFilter) =>
 
 /** Applies fields to a campus-scoped application (review validated by the caller). */
 const updateApplicationScoped = (id, campusFilter, set) =>
-  PartnerApplication.findOneAndUpdate({ _id: id, ...campusFilter }, { $set: set }, { new: true }).lean();
+  PartnerApplication.findOneAndUpdate({ _id: id, ...campusFilter }, { $set: set }, { returnDocument: 'after' }).lean();
 
 /** Deletes a campus-scoped application. @returns {Promise<boolean>} */
 const deleteApplicationScoped = async (id, campusFilter) => {

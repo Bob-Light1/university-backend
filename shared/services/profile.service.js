@@ -89,7 +89,7 @@ const updateProfile = async (res, Model, filter, allowedFields, body) => {
     const doc = await Model.findOneAndUpdate(
       filter,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).select('-password -__v').lean({ virtuals: true });
 
     if (!doc) return sendNotFound(res, Model.modelName);
@@ -244,7 +244,7 @@ const uploadProfileImage = async (res, Model, filter, body) => {
     const doc = await Model.findOneAndUpdate(
       filter,
       { $set: { profileImage: profileImageUrl.trim() } },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('_id firstName lastName admin_name profileImage').lean({ virtuals: true });
 
     if (!doc) return sendNotFound(res, Model.modelName);
@@ -282,7 +282,7 @@ const updateNotifications = async (res, Model, filter, body) => {
     const doc = await Model.findOneAndUpdate(
       filter,
       { $set: updates },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('notificationPrefs').lean();
 
     if (!doc) return sendNotFound(res, Model.modelName);

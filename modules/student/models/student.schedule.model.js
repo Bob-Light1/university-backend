@@ -237,31 +237,27 @@ StudentScheduleSchema.virtual('isLive').get(function () {
 // PRE-SAVE HOOKS
 // ─────────────────────────────────────────────
 
-StudentScheduleSchema.pre('save', async function (next) {
-  try {
-    // Automatic duration calculation
-    if (this.startTime && this.endTime) {
-      this.durationMinutes = Math.round(
-        (this.endTime - this.startTime) / 60000
-      );
-    }
+StudentScheduleSchema.pre('save', async function () {
+  // Automatic duration calculation
+  if (this.startTime && this.endTime) {
+    this.durationMinutes = Math.round(
+      (this.endTime - this.startTime) / 60000
+    );
+  }
 
-    // Auto-generate the unique reference
-    if (!this.reference) {
-      const count = await mongoose.model('StudentSchedule').countDocuments();
-      this.reference = `SS-${new Date().getFullYear()}-${String(count + 1).padStart(5, '0')}`;
-    }
+  // Auto-generate the unique reference
+  if (!this.reference) {
+    const count = await mongoose.model('StudentSchedule').countDocuments();
+    this.reference = `SS-${new Date().getFullYear()}-${String(count + 1).padStart(5, '0')}`;
+  }
 
-    // Publication timestamp
-    if (
-      this.isModified('status') &&
-      this.status === SCHEDULE_STATUS.PUBLISHED &&
-      !this.publishedAt
-    ) {
-      this.publishedAt = new Date();
-    }
-  } catch (err) {
-    throw err;
+  // Publication timestamp
+  if (
+    this.isModified('status') &&
+    this.status === SCHEDULE_STATUS.PUBLISHED &&
+    !this.publishedAt
+  ) {
+    this.publishedAt = new Date();
   }
 });
 
