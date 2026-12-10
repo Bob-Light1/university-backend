@@ -822,6 +822,7 @@ Noms canoniques repris verbatim de `projectJobs()` :
 | `exam-anticheat` (03:00) | `exam` | Émission | S'ARRÊTE |
 | `finance-overdue` (06:00) | `finance` | Émission | **S'ARRÊTE** — c'est le cas d'école : des emails de relance au nom d'un module officiellement coupé |
 | `notification-retry` (/10 min) | `notification` | Socle | Ne s'arrête jamais (**core**) |
+| `gaet-zombie-sweep` (/5 min, added 2026-12-10) | `gaet` | Hygiene | **CONTINUES** — a constraint a crash left `GENERATING` would otherwise refuse every generation once the module is switched back on |
 
 Chaque entrée de registre déclare donc `crons: [{ name, nature }]`, et non une
 simple liste de noms. `tests/unit/feature-registry.test.js` compare cette

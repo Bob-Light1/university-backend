@@ -704,7 +704,7 @@ from this foundation or the existing document/deletion ledgers and embedded hist
 
 **Account sessions** (`/api/account/session`) — revocable short access tokens and rotating refresh cookies for all nine roles. `AuthSession` / `LoginState` are nullable `schoolCampus` operational records; no business soft-delete convention. Account/campus danger-zone cascades cover both. Expiry and account changes are enforced synchronously, independent of TTL cleanup. The expand-only `scripts/prepare-auth-sessions.js` prepares collections and indexes (`--apply`, dry-run by default); existing accounts need no rewrite. Release requires a fresh login for old tokens. See [contract and evidence](docs/architecture/features/auth-session-hardening.md). No new cron or entitlement key.
 
-**GAET** (`/api/gaet`) — Automatic Timetable Generation. `GaetConstraint` with 7-state machine (`DRAFT → GENERATING → GENERATED → PUBLISHED → …`); CPU-bound worker on an isolated thread; conflict service; zombie recovery at boot (`GENERATING` > 15 min → `FAILED`). A graceful shutdown leaves no zombie on the in-process backend: queued jobs → `FAILED`, running generations awaited; a crash still relies on the boot sweep, which runs once (course 12.4 finding ⑬).
+**GAET** (`/api/gaet`) — Automatic Timetable Generation. `GaetConstraint` with 7-state machine (`DRAFT → GENERATING → GENERATED → PUBLISHED → …`); CPU-bound worker on an isolated thread; conflict service; zombie recovery at boot and every 5 min (`GENERATING` > 15 min → `FAILED`), skipping the constraints the queue still holds (`heldConstraintIds()`; a Redis error skips the run). A graceful shutdown leaves no zombie on the in-process backend: queued jobs → `FAILED`, running generations awaited. A crash's zombies are released within 20 min, not at the next restart (course 12.4 finding ⑬, closed 2026-12-10). The in-process queue sees its own process only: several instances need `REDIS_URL`.
 
 **Result** (`/api/results`) — selected `campusId` scopes global-actor reads and writes; scoped roles keep their JWT campus. Semester closure requires an effective campus (`campusId` query or global `schoolCampus` body), rejects conflicting context, and uses ObjectId filters for locking, transcript aggregation and ranking. See `docs/architecture/features/admin-portal-audit-corrections.md`.
 
@@ -824,6 +824,7 @@ and in-flight requests were answered 503.
 | 1st of month 00:05 | Competition closing |
 | Every 10 min | Notification retry (external sends) |
 | Every 2 min | Print queue sweep |
+| Every 5 min | GAET zombie sweep (`GENERATING` > 15 min and no longer queued → `FAILED`) |
 
 ---
 

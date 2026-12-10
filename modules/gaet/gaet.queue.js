@@ -23,8 +23,11 @@
  *                      shutdown it refuses new jobs, marks the jobs still waiting
  *                      FAILED (re-triggerable at once) and waits for the running
  *                      generations, each bounded by GAET_MAX_DURATION_MS. Only a
- *                      crash leaves GENERATING rows, for the boot-time zombie
- *                      sweep (gaet.service.recoverZombieJobs).
+ *                      crash leaves GENERATING rows, for the zombie sweep
+ *                      (gaet.service.recoverZombieJobs, at boot and every five
+ *                      minutes). It leaves alone what heldConstraintIds() reports:
+ *                      on this backend it sees this process's jobs only, so
+ *                      several instances need REDIS_URL.
  *
  *  Switching to the distributed backend is a deployment concern only: set
  *  REDIS_URL — no controller change required.
@@ -113,6 +116,7 @@ async function processGenerationJob({ constraintId, actorId, generationVersion }
 
 let enqueueImpl;   // (payload) => Promise<void>
 let shutdownImpl;  // () => Promise<void>
+let heldImpl;      // () => Promise<string[]>
 
 if (process.env.REDIS_URL) {
   // ── BullMQ backend ────────────────────────────────────────────────────────
@@ -146,11 +150,18 @@ if (process.env.REDIS_URL) {
     connection.disconnect();
   };
 
+  // The queue is shared by every instance, so this covers their jobs too. A Redis
+  // error propagates: the sweep must not run blind.
+  heldImpl = async () => {
+    const jobs = await queue.getJobs(['active', 'waiting', 'delayed', 'prioritized', 'paused', 'waiting-children']);
+    return jobs.filter(Boolean).map((job) => String(job.data.constraintId));
+  };
+
   console.log(`✅ [GAET] Generation queue: BullMQ (Redis) — concurrency ${MAX_CONCURRENCY}.`);
 } else {
   // ── In-process backend ────────────────────────────────────────────────────
   const waiting = []; // FIFO list of pending payloads
-  const running = new Set(); // processGenerationJob promises in flight
+  const running = new Map(); // processGenerationJob promise in flight → constraintId
   let closing   = false;
 
   const drain = () => {
@@ -161,7 +172,7 @@ if (process.env.REDIS_URL) {
         running.delete(run);
         drain();
       });
-      running.add(run);
+      running.set(run, String(payload.constraintId));
     }
   };
 
@@ -185,9 +196,14 @@ if (process.env.REDIS_URL) {
       ...dropped.map(({ constraintId }) => gaetRepo.markFailed(constraintId).catch((err) => {
         console.error(`[GAET] Failed to mark queued constraint ${constraintId} as FAILED:`, err.message);
       })),
-      ...running,
+      ...running.keys(),
     ]);
   };
+
+  heldImpl = () => Promise.resolve([
+    ...running.values(),
+    ...waiting.map(({ constraintId }) => String(constraintId)),
+  ]);
 
   console.log(`✅ [GAET] Generation queue: in-process — concurrency ${MAX_CONCURRENCY}.`);
 }
@@ -212,8 +228,16 @@ const enqueueGeneration = (payload) => enqueueImpl(payload);
  */
 const shutdownQueue = () => shutdownImpl();
 
+/**
+ * Constraint ids whose generation is still queued or running — the ones the
+ * zombie sweep must leave alone however old their claim is.
+ * @returns {Promise<string[]>}
+ */
+const heldConstraintIds = () => heldImpl();
+
 module.exports = {
   enqueueGeneration,
   shutdownQueue,
+  heldConstraintIds,
   MAX_CONCURRENCY,
 };
