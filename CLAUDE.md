@@ -172,7 +172,7 @@ Response shape: `{ success, message, data, meta }`.
   and `Counter`, which are structurally not scoped — two are the tenant boundary and its counter,
   the third is a global actor. **`StaffRole` is scoped on a third
   path name**, `campus` — a grep for `schoolCampus|campusId` reports it as global and it is not.
-  `hard-delete.registry.js:419,433` already declared `campusPath: null` for two entries citing this
+  `hard-delete.registry.js:427,441` already declared `campusPath: null` for two entries citing this
   line when it named one; corrected 2026-08-26 while authoring course lesson 15.1 (§12.1: the map is
   fixed before the note leans on it).
 - Grepping for one name alone reports the other family as global, and it is not — the mistake
