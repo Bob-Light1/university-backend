@@ -53,7 +53,9 @@ const JOB_FAILURE = Object.freeze({
  * @param {object} [options]
  * @param {string} [options.timezone]       firing clock, applied to every registration
  * @param {object} [options.logger=console]
- * @returns {{ scheduled: string[], failed: Array<{name: string, reason: string, error: string}> }}
+ * @returns {{ scheduled: string[], failed: Array<{name: string, reason: string, error: string}>, stop: () => Promise<void> }}
+ *   `stop()` is for shutdown: it stops every schedule, then resolves once the runs
+ *   already started have settled, so the database is not closed under them.
  *
  * Deliberately NOT decided here: whether a partial registration is acceptable. A
  * missing print sweep may be survivable; a missing finance job on the 1st of the
@@ -64,6 +66,19 @@ const registerJobs = (cron, jobs, options = {}) => {
   const { timezone, logger = console } = options;
   const scheduled = [];
   const failed    = [];
+  const tasks     = [];
+  const inFlight  = new Set();
+
+  // Every run is tracked until it settles, so shutdown can wait for it. The
+  // wrapper passes node-cron's arguments through and returns the job's own
+  // promise: a failing run still reaches node-cron's error handler.
+  const tracked = (fn) => (...args) => {
+    const execution = Promise.resolve().then(() => fn(...args));
+    inFlight.add(execution);
+    const forget = () => inFlight.delete(execution);
+    execution.then(forget, forget);
+    return execution;
+  };
 
   const fail = (name, reason, error) => {
     failed.push({ name, reason, error: error.message });
@@ -97,14 +112,19 @@ const registerJobs = (cron, jobs, options = {}) => {
     }
 
     try {
-      cron.schedule(schedule, fn, { name, ...(timezone ? { timezone } : {}) });
+      tasks.push(cron.schedule(schedule, tracked(fn), { name, ...(timezone ? { timezone } : {}) }));
       scheduled.push(name);
     } catch (err) {
       fail(name, JOB_FAILURE.SCHEDULE_THREW, err);
     }
   }
 
-  return { scheduled, failed };
+  const stop = async () => {
+    for (const task of tasks) task.stop();
+    await Promise.allSettled([...inFlight]);
+  };
+
+  return { scheduled, failed, stop };
 };
 
 /**

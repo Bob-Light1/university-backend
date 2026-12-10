@@ -9,6 +9,7 @@ const { shutdownQueue: shutdownGaetQueue } = require('./modules/gaet').service;
 const { shutdownIngestionQueue }           = require('./modules/public-portal').service;
 const { shutdownRateLimiter }              = require('./shared/middleware/rate-limiter');
 const { assertPersistentStorage }          = require('./shared/utils/storage-preflight');
+const { createGracefulShutdown }           = require('./shared/lib/graceful-shutdown');
 
 // ========================================
 // ENVIRONMENT VALIDATION
@@ -30,7 +31,9 @@ const app = require('./app');
 // ========================================
 // DATABASE CONNECTION
 // ========================================
-mongoose
+// Kept so that shutdown waits for the boot-time work below (GAET zombie recovery)
+// instead of closing the connection under it.
+const startupWork = mongoose
   .connect(process.env.MONGODB_URI, {
     serverSelectionTimeoutMS: 15000, // Give Atlas up to 15 s to respond (cold start)
     socketTimeoutMS: 120000,         // Keep idle sockets alive for 2 min
@@ -69,6 +72,7 @@ mongoose
 
 // MongoDB connection event handlers
 mongoose.connection.on('disconnected', () => {
+  if (isShuttingDown()) return; // closed on purpose, not lost
   console.warn('⚠️ MongoDB disconnected. Attempting to reconnect...');
 });
 
@@ -79,46 +83,39 @@ mongoose.connection.on('error', (error) => {
 // ========================================
 // GRACEFUL SHUTDOWN
 // ========================================
-const gracefulShutdown = async (signal) => {
-  console.log(`\n⚠️ ${signal} received. Starting graceful shutdown...`);
+// Order, deadline and idempotence live in shared/lib/graceful-shutdown.js: stop
+// taking work (HTTP + cron), let what is in flight finish, then release the pools
+// and queues, then close MongoDB. `httpServer` and `cronJobs` are assigned below.
+let httpServer = null;
+let cronJobs = null;
 
-  try {
-    // Close Puppeteer pools + GAET queue + public-portal ingestion queue + rate-limit Redis
-    await Promise.all([
-      shutdownPool(),
-      shutdownAcademicPool(),
-      shutdownGaetQueue(),
-      shutdownIngestionQueue(),
-      shutdownRateLimiter(),
-    ]).catch(() => {});
-    console.log('✅ Puppeteer pools + queues + rate-limit store closed');
-
-    // Close MongoDB connection
-    await mongoose.connection.close();
-    console.log('✅ MongoDB connection closed');
-
-    // Exit process
-    process.exit(0);
-  } catch (error) {
-    console.error('❌ Error during shutdown:', error);
-    process.exit(1);
-  }
-};
+const { shutdown: gracefulShutdown, isShuttingDown } = createGracefulShutdown({
+  getServer: () => httpServer,
+  stopJobs: () => Promise.all([startupWork, cronJobs && cronJobs.stop()]),
+  // Puppeteer pools + GAET queue + public-portal ingestion queue + rate-limit Redis
+  releaseResources: () => Promise.all([
+    shutdownPool(),
+    shutdownAcademicPool(),
+    shutdownGaetQueue(),
+    shutdownIngestionQueue(),
+    shutdownRateLimiter(),
+  ]),
+  closeDatabase: () => mongoose.connection.close(),
+});
 
 // Listen for termination signals
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
-// Handle uncaught exceptions
+// A crash still shuts down in order, but exits 1: the supervisor must see a failure.
 process.on('uncaughtException', (error) => {
   console.error('❌ Uncaught Exception:', error);
-  gracefulShutdown('uncaughtException');
+  gracefulShutdown('uncaughtException', 1);
 });
 
-// Handle unhandled promise rejections
 process.on('unhandledRejection', (reason, promise) => {
   console.error('❌ Unhandled Rejection at:', promise, 'reason:', reason);
-  gracefulShutdown('unhandledRejection');
+  gracefulShutdown('unhandledRejection', 1);
 });
 
 // ========================================
@@ -131,7 +128,8 @@ try {
   const cron = require('node-cron');
   const { registerJobs, projectJobs, CRON_TIMEZONE } = require('./shared/lib/register-jobs');
 
-  const { scheduled, failed } = registerJobs(cron, projectJobs(), { timezone: CRON_TIMEZONE });
+  cronJobs = registerJobs(cron, projectJobs(), { timezone: CRON_TIMEZONE });
+  const { scheduled, failed } = cronJobs;
 
   console.log(`⏰ Cron jobs registered: ${scheduled.length}/${scheduled.length + failed.length} (timezone: ${CRON_TIMEZONE})`);
   if (failed.length > 0) {
@@ -155,6 +153,7 @@ const startServer = async () => {
   // and refuses to start otherwise. Losing every document on the next deploy used to
   // happen silently (B8-①).
   await assertPersistentStorage();
+  if (isShuttingDown()) return null; // a signal arrived during the preflight
 
   const server = app.listen(PORT, () => {
     console.log('🚀 ========================================');
@@ -163,6 +162,8 @@ const startServer = async () => {
     console.log(`📁 Static files: ${path.join(__dirname, 'uploads')}`);
     console.log('🚀 ========================================');
   });
+
+  httpServer = server;
 
   server.on('error', (error) => {
     if (error.code === 'EADDRINUSE') {

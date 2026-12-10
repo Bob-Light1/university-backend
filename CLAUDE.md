@@ -801,6 +801,14 @@ WhatsApp adds no reset job: UTC-month buckets reset allowance naturally. A start
 submission is never automatically or manually repeated; callbacks reconcile uncertain
 outcomes. Preflight-skipped rows can be explicitly replayed after readiness changes.
 
+**Shutdown** (`shared/lib/graceful-shutdown.js`, wired in `server.js`) stops taking work first —
+the HTTP server refuses new connections, every schedule stops (`registerJobs().stop()`) — then
+waits for in-flight requests, cron runs and the boot-time GAET recovery, then releases the PDF
+pools, queues and Redis, and closes MongoDB last. A 25 s deadline forces exit 1 (hosts send
+SIGKILL around 30 s); a crash (`uncaughtException`, `unhandledRejection`) exits 1 as well.
+Before 2026-12-10 the database closed under a running print sweep (`MongoExpiredSessionError`)
+and in-flight requests were answered 503.
+
 | Schedule | Job |
 |---|---|
 | Sun 02:00 | Document retention |
