@@ -7,8 +7,9 @@
  * The order is the point. Work in flight — an HTTP request, a cron run — still needs
  * the PDF pools, the queues and MongoDB, so those close last:
  *
- *   1. stop taking work: the HTTP server refuses new connections and every cron
- *      schedule stops; requests and runs already started are allowed to finish;
+ *   1. stop taking work: the HTTP server refuses new connections, every cron
+ *      schedule stops and the background workers (print queue, GAET queue) claim
+ *      nothing more; requests, runs and jobs already started are allowed to finish;
  *   2. release the resources that work was using (Puppeteer pools, queues, Redis);
  *   3. close MongoDB;
  *   4. exit — 0 for a signal, 1 for a crash or a failed phase.
@@ -59,8 +60,8 @@ const closeServer = (server) => new Promise((resolve) => {
  * @param {object} deps
  * @param {() => (import('http').Server|null)} deps.getServer  read at shutdown time: the
  *   server is created after the handlers are installed
- * @param {() => Promise<void>} deps.stopJobs          stops the schedules, resolves when
- *   in-flight runs have settled
+ * @param {() => Promise<void>} deps.stopJobs          stops the schedules and background
+ *   workers, resolves when the runs and jobs in flight have settled
  * @param {() => Promise<void>} deps.releaseResources  pools, queues, rate-limit store
  * @param {() => Promise<void>} deps.closeDatabase
  * @param {(code: number) => void} [deps.exit=process.exit]
@@ -101,9 +102,9 @@ const createGracefulShutdown = ({
 
     await Promise.all([
       phase('http', () => closeServer(getServer())),
-      phase('cron', () => stopJobs()),
+      phase('jobs', () => stopJobs()),
     ]);
-    logger.log('✅ HTTP server and cron jobs drained');
+    logger.log('✅ HTTP server and background jobs drained');
 
     await phase('resources', () => releaseResources());
     logger.log('✅ Puppeteer pools + queues + rate-limit store closed');

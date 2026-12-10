@@ -218,7 +218,10 @@ Platform review (step 7), recorded "nothing":
 - arbitrary `?locale=` values share one cache key.
 
 New indexes on large collections are prepared by `scripts/prepare-institution-showcase.js`
-(dry run by default, `--apply`), never by `autoIndex`:
+(dry run by default, `--apply`), run **before** the deploy so the server's boot finds them in
+place. `server.js` keeps Mongoose's `autoIndex` on in every environment (owner decision,
+2026-12-10): if the script was skipped, the first boot builds them instead, on live traffic.
+(Until 2026-12-10 this note said "never by `autoIndex`", which the boot contradicted.)
 - `Notification{schoolCampus, channel, createdAt}`;
 - `FeePayment{schoolCampus, paidAt}`;
 - `Result{schoolCampus, publishedAt}`;

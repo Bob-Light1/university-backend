@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const path = require('path');
 
 const { shutdownPool }         = require('./modules/document').service;
-const { shutdownAcademicPool } = require('./modules/academic-print').service;
+const { shutdownAcademicPool, drainPrintQueue } = require('./modules/academic-print').service;
 const { shutdownQueue: shutdownGaetQueue } = require('./modules/gaet').service;
 const { shutdownIngestionQueue }           = require('./modules/public-portal').service;
 const { shutdownRateLimiter }              = require('./shared/middleware/rate-limiter');
@@ -84,19 +84,26 @@ mongoose.connection.on('error', (error) => {
 // GRACEFUL SHUTDOWN
 // ========================================
 // Order, deadline and idempotence live in shared/lib/graceful-shutdown.js: stop
-// taking work (HTTP + cron), let what is in flight finish, then release the pools
-// and queues, then close MongoDB. `httpServer` and `cronJobs` are assigned below.
+// taking work (HTTP, cron, print and GAET workers), let what is in flight finish,
+// then release the pools and queues, then close MongoDB. `httpServer` and
+// `cronJobs` are assigned below.
 let httpServer = null;
 let cronJobs = null;
 
 const { shutdown: gracefulShutdown, isShuttingDown } = createGracefulShutdown({
   getServer: () => httpServer,
-  stopJobs: () => Promise.all([startupWork, cronJobs && cronJobs.stop()]),
-  // Puppeteer pools + GAET queue + public-portal ingestion queue + rate-limit Redis
+  // Boot work, cron runs, print jobs (finish the current target, then back to
+  // PENDING) and GAET generations (queued → FAILED, running → awaited).
+  stopJobs: () => Promise.all([
+    startupWork,
+    cronJobs && cronJobs.stop(),
+    drainPrintQueue(),
+    shutdownGaetQueue(),
+  ]),
+  // Puppeteer pools + public-portal ingestion queue + rate-limit Redis
   releaseResources: () => Promise.all([
     shutdownPool(),
     shutdownAcademicPool(),
-    shutdownGaetQueue(),
     shutdownIngestionQueue(),
     shutdownRateLimiter(),
   ]),

@@ -182,7 +182,10 @@ Response shape: `{ success, message, data, meta }`.
   until a scoped model is declared on the `campus` entry (§5.2), which no grep guarantees.
 - Enums: `Object.freeze({})` — exported and reused across backend controllers/validators (the frontend mirrors the same values in its Yup schemas).
 - Auto-increment refs via `counter` model. `{ timestamps: true }` on every schema.
-- Compound indexes at schema level for frequent query patterns.
+- Compound indexes at schema level for frequent query patterns. Mongoose builds missing indexes
+  and collections at every boot (`autoIndex` / `autoCreate` on in every environment — owner
+  decision 2026-12-10); an index on a large collection is pre-built by its `prepare-*` script
+  **before** the deploy, so the boot finds it in place instead of building it on live traffic.
 
 ### 5.1 Soft delete — THREE conventions, one helper
 
@@ -701,7 +704,7 @@ from this foundation or the existing document/deletion ledgers and embedded hist
 
 **Account sessions** (`/api/account/session`) — revocable short access tokens and rotating refresh cookies for all nine roles. `AuthSession` / `LoginState` are nullable `schoolCampus` operational records; no business soft-delete convention. Account/campus danger-zone cascades cover both. Expiry and account changes are enforced synchronously, independent of TTL cleanup. The expand-only `scripts/prepare-auth-sessions.js` prepares collections and indexes (`--apply`, dry-run by default); existing accounts need no rewrite. Release requires a fresh login for old tokens. See [contract and evidence](docs/architecture/features/auth-session-hardening.md). No new cron or entitlement key.
 
-**GAET** (`/api/gaet`) — Automatic Timetable Generation. `GaetConstraint` with 7-state machine (`DRAFT → GENERATING → GENERATED → PUBLISHED → …`); CPU-bound worker on an isolated thread; conflict service; zombie recovery at boot (`GENERATING` > 15 min → `FAILED`).
+**GAET** (`/api/gaet`) — Automatic Timetable Generation. `GaetConstraint` with 7-state machine (`DRAFT → GENERATING → GENERATED → PUBLISHED → …`); CPU-bound worker on an isolated thread; conflict service; zombie recovery at boot (`GENERATING` > 15 min → `FAILED`). A graceful shutdown leaves no zombie on the in-process backend: queued jobs → `FAILED`, running generations awaited; a crash still relies on the boot sweep, which runs once (course 12.4 finding ⑬).
 
 **Result** (`/api/results`) — selected `campusId` scopes global-actor reads and writes; scoped roles keep their JWT campus. Semester closure requires an effective campus (`campusId` query or global `schoolCampus` body), rejects conflicting context, and uses ObjectId filters for locking, transcript aggregation and ranking. See `docs/architecture/features/admin-portal-audit-corrections.md`.
 
@@ -715,7 +718,7 @@ rewriting records. `node tests/fixtures/document-expiry.check.js` verifies real
 TTL passes on an owned disposable database, independently of the frozen fixture.
 Operational share expiry and weekly retention soft deletion retain their policies.
 
-**Academic-print** (`/api/print`) — print jobs persisted in MongoDB (`PrintJob` model); atomic worker claim + cron sweep of pending/stale jobs.
+**Academic-print** (`/api/print`) — print jobs persisted in MongoDB (`PrintJob` model); atomic worker claim + cron sweep of pending/stale jobs. A requeued job resumes: targets that already have a result are skipped. At shutdown the worker finishes its current target and releases the job to `PENDING`.
 
 **Notification** (`/api/notifications`) — in-app/email and consented WhatsApp templates; recipient-language i18n via `UserPreferences`. WhatsApp requires an exact configured approved template/language pair, current phone-bound consent and an atomic campus/UTC-month slot (500/2,000/5,000 for free/standard/premium). Its required campus model dependency is declared in the feature registry. Planless/custom campuses have zero allowance. Signed raw-body Meta callbacks advance separate delivery receipts; manual replay reads and claims enforce campus scope. `scripts/prepare-whatsapp.js` inspects expected indexes by default, creates them only with `--apply`, and exports exact submission bodies with `--catalog`. The installed complete unique usage index is checked before reserving. No Meta credential belongs in the ERP build. [Contract and activation](docs/architecture/features/whatsapp-business.md).
 
@@ -802,9 +805,11 @@ submission is never automatically or manually repeated; callbacks reconcile unce
 outcomes. Preflight-skipped rows can be explicitly replayed after readiness changes.
 
 **Shutdown** (`shared/lib/graceful-shutdown.js`, wired in `server.js`) stops taking work first —
-the HTTP server refuses new connections, every schedule stops (`registerJobs().stop()`) — then
-waits for in-flight requests, cron runs and the boot-time GAET recovery, then releases the PDF
-pools, queues and Redis, and closes MongoDB last. A 25 s deadline forces exit 1 (hosts send
+the HTTP server refuses new connections, every schedule stops (`registerJobs().stop()`), the print
+worker claims nothing more (`drainPrintQueue()`) and the in-process GAET queue refuses new jobs —
+then waits for in-flight requests, cron runs, the boot-time GAET recovery, the print target being
+rendered (the rest of its job goes back to `PENDING`) and running GAET generations (queued ones are
+marked `FAILED`), then releases the PDF pools, queues and Redis, and closes MongoDB last. A 25 s deadline forces exit 1 (hosts send
 SIGKILL around 30 s); a crash (`uncaughtException`, `unhandledRejection`) exits 1 as well.
 Before 2026-12-10 the database closed under a running print sweep (`MongoExpiredSessionError`)
 and in-flight requests were answered 503.

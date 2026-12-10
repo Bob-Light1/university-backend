@@ -12,6 +12,11 @@
  *      crash mid-processing or a missed inline kick still gets recovered.
  *
  * Job state lives in MongoDB (see print-job.model.js) → reachable from any worker.
+ * A requeued job resumes: targets that already carry a result are skipped.
+ *
+ * Shutdown (`drainPrintQueue`, called by server.js before the pools and MongoDB
+ * close): nothing new is claimed, the target being rendered finishes, and the rest
+ * of the job goes back to PENDING for the next process.
  */
 
 const repo = require('./print-job.repository');
@@ -176,16 +181,33 @@ const generateForTarget = async (job, target) => {
 
 // ── Job processing ────────────────────────────────────────────────────────────
 
+// Set once by drainPrintQueue(); this process then claims nothing more.
+let stopping = false;
+// Every claimAndProcess() under way, whoever started it (kick or sweep).
+const inFlight = new Set();
+
 /**
  * Process every target of an already-claimed job, updating progress atomically.
  * Honors external cancellation (status flipped to CANCELLED between targets).
+ * Targets that already have a result (a requeued job) are not rendered again, and
+ * their failures still count toward the final status.
  */
 const processJob = async (job) => {
   const jobId = job._id;
   const total = job.progress?.total ?? job.targets.length;
-  let failed  = 0;
+  const finished = new Set((job.results || []).map((result) => String(result.targetId)));
+  let failed  = job.progress?.failed ?? 0;
 
   for (const target of job.targets) {
+    if (finished.has(String(target.id))) continue;
+
+    // Shutdown: hand the rest of the job to the next process instead of rendering
+    // against a pool and a database that are about to close.
+    if (stopping) {
+      await repo.release(jobId);
+      return;
+    }
+
     // Heartbeat + stop signal in one atomic call: refreshes workerClaimedAt (so a
     // long batch isn't requeued as stale) and returns null if the job was cancelled,
     // deleted, or already finalized — in which case we stop.
@@ -216,11 +238,18 @@ const processJob = async (job) => {
  * Atomically claim a job by id and process it. Returns true if THIS worker ran it,
  * false if it was already claimed by another worker (or no longer PENDING).
  */
-const claimAndProcess = async (jobId) => {
-  const job = await repo.claim(jobId);
-  if (!job) return false;
-  await processJob(job);
-  return true;
+const claimAndProcess = (jobId) => {
+  if (stopping) return Promise.resolve(false); // left PENDING for the next process
+  const run = (async () => {
+    const job = await repo.claim(jobId);
+    if (!job) return false;
+    await processJob(job);
+    return true;
+  })();
+  inFlight.add(run);
+  const forget = () => inFlight.delete(run);
+  run.then(forget, forget);
+  return run;
 };
 
 /** Best-effort inline trigger right after enqueue (fire-and-forget, low latency). */
@@ -252,6 +281,18 @@ const runPrintQueueJob = async () => {
   return processed;
 };
 
+/**
+ * Stop this process's worker for shutdown: claim nothing more, let each job in
+ * progress finish its current target and go back to PENDING, and resolve once no
+ * job is being processed. A job left PENDING is resumed by the next process's
+ * sweep (every 2 min), not after the 15-minute stale window.
+ * @returns {Promise<void>}
+ */
+const drainPrintQueue = async () => {
+  stopping = true;
+  await Promise.allSettled([...inFlight]);
+};
+
 module.exports = {
   // shared loaders (consumed by the controller's preview path)
   loadStudent,
@@ -261,4 +302,5 @@ module.exports = {
   // queue worker
   kick,
   runPrintQueueJob,
+  drainPrintQueue,
 };
